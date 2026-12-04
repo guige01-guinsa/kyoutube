@@ -41,11 +41,12 @@ void main() {
           path: '/edit',
           onExit: (_, __) => navigation.confirmLeave(),
           builder: (_, __) => CreateCreatorRecipePage(
-              initialRecipe: Recipe(
-                  id: 'draft',
-                  title: 'Carrots',
-                  ingredients: const ['Carrots 800 g'],
-                  steps: const ['Roast.']))),
+              initialRecipe: repository.saved ??
+                  Recipe(
+                      id: 'draft',
+                      title: 'Carrots',
+                      ingredients: const ['물 1,000 mL', '소금 약간'],
+                      steps: const ['물이 끓으면, 소금을 넣는다.', '2분 더 끓인다.']))),
     ]);
     addTearDown(router.dispose);
     await tester.pumpWidget(ProviderScope(overrides: [
@@ -77,9 +78,23 @@ void main() {
     expect(saveButton.hitTestable(), findsOneWidget);
     await tester.tap(saveButton);
     await tester.pumpAndSettle();
-    expect(repository.savedTitle, 'Updated carrots');
+    expect(repository.saved!.title, 'Updated carrots');
+    expect(repository.saved!.ingredients, ['물 1,000 mL', '소금 약간']);
+    expect(repository.saved!.steps, ['물이 끓으면, 소금을 넣는다.', '2분 더 끓인다.']);
     expect(find.text('OPEN EDITOR'), findsOneWidget);
     expect(find.text('저장하지 않고 나갈까요?'), findsNothing);
+    await tester.tap(find.text('OPEN EDITOR'));
+    await tester.pumpAndSettle();
+    final scroll = find
+        .byWidgetPredicate(
+            (w) => w is Scrollable && w.axisDirection == AxisDirection.down)
+        .first;
+    for (final value in ['물 1,000 mL\n소금 약간', '물이 끓으면, 소금을 넣는다.\n2분 더 끓인다.']) {
+      final field = find.byWidgetPredicate(
+          (w) => w is EditableText && w.controller.text == value);
+      await tester.scrollUntilVisible(field, 200, scrollable: scroll);
+      expect(field, findsOneWidget);
+    }
     expect(tester.takeException(), isNull);
   });
 
@@ -253,7 +268,7 @@ void main() {
 }
 
 class _SaveRepository implements RecipeRepository {
-  String? savedTitle;
+  Recipe? saved;
   @override
   Future<Recipe> createCreatorRecipe(
       {required String title,
@@ -264,8 +279,7 @@ class _SaveRepository implements RecipeRepository {
       String? imagePath,
       String? youtubeUrl,
       Map<String, dynamic> contentStyles = const {}}) async {
-    savedTitle = title;
-    return Recipe(
+    return saved = Recipe(
         id: 'saved', title: title, ingredients: ingredients, steps: steps);
   }
 

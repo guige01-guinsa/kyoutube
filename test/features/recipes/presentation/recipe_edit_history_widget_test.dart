@@ -11,7 +11,7 @@ import 'package:k_youtube/features/recipes/presentation/create_creator_recipe_pa
 
 const capture = bool.fromEnvironment('EDIT_CAPTURE');
 Future<void> showEditor(WidgetTester tester, String language,
-    {double scale = 1}) async {
+    {double scale = 1, String? summary}) async {
   await tester.pumpWidget(ProviderScope(
       child: MaterialApp(
     debugShowCheckedModeBanner: false,
@@ -32,9 +32,10 @@ Future<void> showEditor(WidgetTester tester, String language,
         initialRecipe: Recipe(
             id: 'draft',
             title: language == 'en' ? 'Roasted carrots' : '당근구이',
-            summary: language == 'en'
-                ? 'A simple roasted vegetable dish.'
-                : '향긋하게 구운 당근 요리',
+            summary: summary ??
+                (language == 'en'
+                    ? 'A simple roasted vegetable dish.'
+                    : '향긋하게 구운 당근 요리'),
             ingredients: language == 'en'
                 ? const ['Carrots 300 g', 'Olive oil 15 ml', 'Salt 2 g']
                 : const ['당근 300 g', '올리브유 15 ml', '소금 2 g'],
@@ -65,6 +66,26 @@ void main() {
       await loader.load();
     }
   });
+  for (final marker in ['[확인 필요]', '[Check video]', '[Revisar video]']) {
+    testWidgets('draft review follows edits and undo for $marker',
+        (tester) async {
+      tester.view.physicalSize = const Size(1000, 3200);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await showEditor(tester, 'ko', summary: marker);
+      final warning = find.byIcon(Icons.warning_amber_rounded);
+      expect(warning, findsOneWidget);
+      final summary = find.byWidgetPredicate(
+          (w) => w is EditableText && w.controller.text == marker);
+      await tester.enterText(summary, '원본 영상과 대조함');
+      await tester.pumpAndSettle();
+      expect(warning, findsNothing);
+      await tester.tap(find.byKey(const Key('recipe-edit-undo')));
+      await tester.pumpAndSettle();
+      expect(warning, findsOneWidget);
+    });
+  }
   for (final lang in ['ko', 'en']) {
     testWidgets('$lang undo redo icons restore draft editing at narrow width',
         (tester) async {
