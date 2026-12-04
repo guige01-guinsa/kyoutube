@@ -1488,6 +1488,7 @@ const Map<String, String> koreanUiTranslations = <String, String>{
   '최대 5개까지 선택할 수 있습니다.': 'You can select up to 5 ingredients.',
   '한 번에 최대 5개의 재료를 선택할 수 있습니다.':
       'You can select up to 5 ingredients at a time.',
+  '이미 선택한 재료입니다.': 'This ingredient is already selected.',
   '장보기 목록': 'Shopping lists',
   '나의 장보기': 'My shopping',
   '장볼 재료': 'Items to buy',
