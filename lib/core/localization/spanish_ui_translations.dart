@@ -6,6 +6,7 @@ import 'shopping_market_translations.dart';
 const spanishUiTranslations = <String, String>{
   ...spanishCatalog,
   ...shoppingMarketSpanish,
+  'This ingredient is already selected.': 'Ya seleccionaste este ingrediente.',
   'Paste from clipboard': 'Pegar desde el portapapeles',
   'Retry duplicate check': 'Reintentar la comprobación de duplicados',
   'Duplicate check required': 'Se requiere comprobar duplicados',
