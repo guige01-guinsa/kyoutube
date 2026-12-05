@@ -379,7 +379,6 @@ class _MyRecipeList extends StatelessWidget {
         _qualityRank(left).compareTo(_qualityRank(right)),
       _RecipeSort.completeFirst =>
         _qualityRank(right).compareTo(_qualityRank(left)),
-      _RecipeSort.mostSteps => right.steps.length.compareTo(left.steps.length),
       _RecipeSort.title =>
         left.title.toLowerCase().compareTo(right.title.toLowerCase()),
     };
@@ -398,7 +397,6 @@ class _MyRecipeList extends StatelessWidget {
 enum _RecipeSort {
   reviewFirst('확인 필요 우선'),
   completeFirst('기본 정보가 많은 순'),
-  mostSteps('조리 단계가 많은 순'),
   title('이름순');
 
   const _RecipeSort(this.label);

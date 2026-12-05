@@ -1573,7 +1573,6 @@ const Map<String, String> koreanUiTranslations = <String, String>{
   '이름순': 'Name',
   '우선 추천': 'Recommended',
   '기본 정보가 많은 순': 'Most complete',
-  '조리 단계가 많은 순': 'Most steps',
   '확인 필요 우선': 'Needs review first',
   '다시 만들고 싶은 맛을 모아두세요.': 'Keep the dishes you want to make again.',
   '아직 저장된 레시피가 없습니다': 'No saved recipes yet',
