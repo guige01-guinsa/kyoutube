@@ -3061,7 +3061,7 @@ const spanishCatalog = <String, String>{
   'Seoul': 'Seúl',
   'Separate scaling from cooking': 'Separa el escalado de la cocina',
   'Separate what you have from what you need to buy.': 'Separa lo que tienes de lo que necesitas comprar.',
-  'Separate with a line break or comma': 'Sepáralo con un salto de línea o una coma',
+  'Enter one item per line': 'Escribe un elemento por línea',
   'Separating purchase units from recipe quantities reduces confusion and overbuying.': 'Separar las unidades de compra de las cantidades de la receta reduce la confusión y las compras de más.',
   'Server error rate': 'Tasa de error del servidor',
   'Server failures': 'Fallas del servidor',

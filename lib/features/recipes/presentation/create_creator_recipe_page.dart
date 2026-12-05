@@ -72,14 +72,15 @@ class _CreateCreatorRecipePageState
       widget.initialRecipe?.sourceType == 'ai_enrichment_draft';
 
   bool get _hasAiConfirmationItems {
-    final recipe = widget.initialRecipe;
-    if (recipe == null) return false;
-    return <String>[
-      recipe.summary ?? '',
-      recipe.tips ?? '',
-      ...recipe.ingredients,
-      ...recipe.steps,
-    ].any((value) => value.contains('확인 필요'));
+    return [
+      _summaryController,
+      _tipsController,
+      _ingredientsController,
+      _stepsController,
+    ].any((field) =>
+        field.text.contains('확인 필요') ||
+        field.text.contains('[Check video]') ||
+        field.text.contains('[Revisar video]'));
   }
 
   @override
@@ -152,14 +153,6 @@ class _CreateCreatorRecipePageState
     super.dispose();
   }
 
-  List<String> _splitLines(String input) {
-    return input
-        .split(RegExp(r'[\r\n,]+'))
-        .map((String value) => value.trim())
-        .where((String value) => value.isNotEmpty)
-        .toList();
-  }
-
   List<RecipeContentStyleRange> _trimmedRanges(
     RichRecipeTextEditingController controller,
   ) {
@@ -176,7 +169,7 @@ class _CreateCreatorRecipePageState
     final items = <String>[];
     final ranges = <RecipeContentStyleRange>[];
     var outputOffset = 0;
-    for (final match in RegExp(r'[^,\r\n]+').allMatches(controller.text)) {
+    for (final match in RegExp(r'[^\r\n]+').allMatches(controller.text)) {
       final raw = match.group(0) ?? '';
       final trimmed = raw.trim();
       if (trimmed.isEmpty) continue;
@@ -563,10 +556,10 @@ class _CreateCreatorRecipePageState
                               controller: _ingredientsController,
                               focusNode: _ingredientsFocusNode,
                               label: '재료',
-                              helperText: '줄바꿈 또는 쉼표로 구분',
+                              helperText: '한 줄에 한 항목씩 입력',
                               maxLines: 4,
                               validator: (String? value) {
-                                if (_splitLines(value ?? '').isEmpty) {
+                                if ((value ?? '').trim().isEmpty) {
                                   return context.tr('재료를 하나 이상 입력해 주세요.');
                                 }
                                 return null;
@@ -591,10 +584,10 @@ class _CreateCreatorRecipePageState
                               controller: _stepsController,
                               focusNode: _stepsFocusNode,
                               label: '조리 순서',
-                              helperText: '줄바꿈 또는 쉼표로 구분',
+                              helperText: '한 줄에 한 항목씩 입력',
                               maxLines: 5,
                               validator: (String? value) {
-                                if (_splitLines(value ?? '').isEmpty) {
+                                if ((value ?? '').trim().isEmpty) {
                                   return context.tr('조리 순서를 하나 이상 입력해 주세요.');
                                 }
                                 return null;

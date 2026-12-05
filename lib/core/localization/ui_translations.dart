@@ -1482,7 +1482,7 @@ const Map<String, String> koreanUiTranslations = <String, String>{
   '재료 확인하기': 'Review ingredients',
   '새 재료 확인하기': 'Review new ingredients',
   '재료를 직접 입력하세요': 'Enter ingredients',
-  '줄바꿈 또는 쉼표로 구분': 'Separate with a line break or comma',
+  '한 줄에 한 항목씩 입력': 'Enter one item per line',
   '냉장고 재료를 선택하거나 직접 입력해 주세요.':
       'Select pantry ingredients or enter them yourself.',
   '재료를 하나 이상 입력해 주세요.': 'Enter at least one ingredient.',
