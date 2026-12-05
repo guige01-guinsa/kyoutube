@@ -20,6 +20,39 @@ const _delegates = <LocalizationsDelegate<dynamic>>[
 ];
 
 void main() {
+  testWidgets('saved recipes keep three useful sort options', (tester) async {
+    const user = User(
+      id: 'sort-test-user',
+      appMetadata: {},
+      userMetadata: {},
+      aud: 'authenticated',
+      createdAt: '2026-09-13T00:00:00Z',
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          authUserProvider.overrideWith((_) => Stream.value(user)),
+          recipeSearchExclusionsProvider.overrideWith((_) async => []),
+          myUnifiedRecipesProvider.overrideWith((_, __) async => []),
+        ],
+        child: const MaterialApp(home: MyRecipesPage()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('확인 필요 우선'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('조리 단계가 많은 순'), findsNothing);
+    expect(find.text('기본 정보가 많은 순'), findsOneWidget);
+    expect(find.text('이름순'), findsOneWidget);
+
+    await tester.tap(find.text('이름순'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('이름순'), findsOneWidget);
+  });
+
   for (final language in ['ko', 'en']) {
     for (final largeText in [false, true]) {
       testWidgets(

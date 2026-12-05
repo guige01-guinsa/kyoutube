@@ -8,6 +8,7 @@ const spanishUiTranslations = <String, String>{
   ...standardStudioSpanish,
   ...spanishCatalog,
   ...shoppingMarketSpanish,
+  'This ingredient is already selected.': 'Ya seleccionaste este ingrediente.',
   'Uploading': 'Subiendo',
   'Marketing automation': 'Automatización de marketing',
   'Review marketing drafts and schedule uploads':

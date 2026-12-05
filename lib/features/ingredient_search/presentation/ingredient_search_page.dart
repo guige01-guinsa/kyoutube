@@ -110,27 +110,38 @@ class _IngredientSearchPageState extends ConsumerState<IngredientSearchPage> {
       return;
     }
 
-    final existing = _selectedIngredients
-        .where((item) => item.toLowerCase() == name.toLowerCase())
-        .toList(growable: false);
+    if (_isIngredientSelected(name)) {
+      setState(() {
+        _selectedIngredients.removeWhere(
+          (item) => item.toLowerCase() == name.toLowerCase(),
+        );
+      });
+      return;
+    }
+
+    _selectIngredient(name);
+  }
+
+  bool _isIngredientSelected(String name) {
+    return _selectedIngredients.any(
+      (item) => item.toLowerCase() == name.toLowerCase(),
+    );
+  }
+
+  bool _selectIngredient(String name) {
+    if (_selectedIngredients.length >= 5) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: LocalizedText('한 번에 최대 5개의 재료를 선택할 수 있습니다.'),
+        ),
+      );
+      return false;
+    }
 
     setState(() {
-      if (existing.isNotEmpty) {
-        _selectedIngredients.remove(existing.first);
-        return;
-      }
-
-      if (_selectedIngredients.length >= 5) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: LocalizedText('한 번에 최대 5개의 재료를 선택할 수 있습니다.'),
-          ),
-        );
-        return;
-      }
-
       _selectedIngredients.add(name);
     });
+    return true;
   }
 
   void _addManualIngredient() {
@@ -140,8 +151,16 @@ class _IngredientSearchPageState extends ConsumerState<IngredientSearchPage> {
       return;
     }
 
-    _manualIngredientController.clear();
-    _toggleIngredient(ingredient);
+    if (_isIngredientSelected(ingredient)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: LocalizedText('이미 선택한 재료입니다.')),
+      );
+      return;
+    }
+
+    if (_selectIngredient(ingredient)) {
+      _manualIngredientController.clear();
+    }
   }
 
   Future<void> _search() async {
@@ -295,11 +314,8 @@ class _IngredientSearchPageState extends ConsumerState<IngredientSearchPage> {
                       spacing: 8,
                       runSpacing: 8,
                       children: ingredients.map((ingredient) {
-                        final selected = _selectedIngredients.any(
-                          (item) =>
-                              item.toLowerCase() ==
-                              ingredient.name.toLowerCase(),
-                        );
+                        final selected =
+                            _isIngredientSelected(ingredient.name);
 
                         return FilterChip(
                           selected: selected,
