@@ -31,6 +31,7 @@ class RecommendedRecipeSearchPage extends ConsumerStatefulWidget {
 class _RecommendedRecipeSearchPageState
     extends ConsumerState<RecommendedRecipeSearchPage> {
   late final TextEditingController _queryController;
+  final FocusNode _queryFocusNode = FocusNode();
   RecommendedRecipeSearchResult? _result;
   bool _loading = false;
   String? _creatingRecipeVideoId;
@@ -49,8 +50,17 @@ class _RecommendedRecipeSearchPageState
 
   @override
   void dispose() {
+    _queryFocusNode.dispose();
     _queryController.dispose();
     super.dispose();
+  }
+
+  void _editQuery() {
+    _queryFocusNode.requestFocus();
+    _queryController.selection = TextSelection(
+      baseOffset: 0,
+      extentOffset: _queryController.text.length,
+    );
   }
 
   Future<void> _search() async {
@@ -263,6 +273,7 @@ class _RecommendedRecipeSearchPageState
                       TextField(
                         key: const Key('recommended-search-input'),
                         controller: _queryController,
+                        focusNode: _queryFocusNode,
                         textInputAction: TextInputAction.search,
                         onSubmitted: (_) => _search(),
                         decoration: InputDecoration(
@@ -325,14 +336,16 @@ class _RecommendedRecipeSearchPageState
           onSecondaryAction: _search,
         );
       }
+      final searchFailed =
+          result.publicRecipeError != null || result.youtubeError != null;
       return CenteredStateView(
         icon: Icons.search_off,
         title: '검색 결과가 없습니다',
-        message: result.publicRecipeError == null
-            ? '다른 요리 이름이나 재료로 다시 검색해 보세요.'
-            : '검색 서비스를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.',
-        actionLabel: context.tr('다시 검색'),
-        onAction: _search,
+        message: searchFailed
+            ? '검색 서비스를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.'
+            : '다른 요리 이름이나 재료로 다시 검색해 보세요.',
+        actionLabel: searchFailed ? '다시 검색' : '검색어 수정',
+        onAction: searchFailed ? _search : _editQuery,
       );
     }
 
