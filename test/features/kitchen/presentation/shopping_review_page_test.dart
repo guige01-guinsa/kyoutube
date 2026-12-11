@@ -81,6 +81,71 @@ void main() {
     expect(saved!.unit, 'kg');
     expect(saved!.purchaseConfirmed, isTrue);
   });
+  testWidgets(
+      'resume keeps servings and the confirmed shopping name after editing items',
+      (tester) async {
+    tester.view.physicalSize = const Size(600, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final store = ShoppingReviewDraftStore(storage: _MemoryStore());
+    final router = GoRouter(routes: [
+      GoRoute(
+          path: '/',
+          builder: (context, _) => Scaffold(
+              body: TextButton(
+                  onPressed: () => context.push('/review'),
+                  child: const Text('Open')))),
+      GoRoute(
+          path: '/review',
+          builder: (_, __) =>
+              const ShoppingReviewPage(sourceRecipeReference: 'creator:soup')),
+    ]);
+    addTearDown(router.dispose);
+    await tester.pumpWidget(ProviderScope(overrides: [
+      creatorRecipeByIdProvider.overrideWith((_, __) async => Recipe(
+          id: 'soup',
+          title: '국',
+          ingredients: ['대파 1줄기', '물 1,000 mL'],
+          steps: [])),
+      shoppingReviewDraftControllerProvider.overrideWith((_) async =>
+          ShoppingReviewDraftController(
+              store: store, currentUserId: () async => 'chef')),
+    ], child: MaterialApp.router(routerConfig: router)));
+    final base = find.byKey(const ValueKey('recipe-base-servings'));
+    final target = find.byKey(const ValueKey('recipe-target-servings'));
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    await tester.enterText(base, '2');
+    await tester.enterText(target, '3.1255');
+    await tester.tap(find.byKey(const ValueKey('apply-recipe-servings')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('물 1,000 mL'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('구매 수량·단위').first);
+    await tester.pumpAndSettle();
+    final name = find.byWidgetPredicate(
+        (w) => w is TextField && w.decoration?.labelText == '구매 재료명');
+    await tester.enterText(name, '손질 대파 한 단');
+    await tester.tap(find.text('수량 없이 저장'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('나중에 계속'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(base).controller!.text, '2');
+    expect(tester.widget<TextField>(target).controller!.text, '3.1255');
+    expect(
+        tester
+            .widget<CheckboxListTile>(
+                find.widgetWithText(CheckboxListTile, '물 1,000 mL'))
+            .value,
+        false);
+    await tester.tap(find.byTooltip('구매 수량·단위').first);
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(name).controller!.text, '손질 대파 한 단');
+    expect(find.text('대파 1줄기'), findsWidgets);
+  });
   for (final excludeRiceAndEgg in [false, true]) {
     testWidgets(
         'edited recipe to shopping, excluded=$excludeRiceAndEgg, retry keeps request key',
