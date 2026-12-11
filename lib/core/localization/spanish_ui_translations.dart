@@ -9,6 +9,7 @@ const spanishUiTranslations = <String, String>{
   'Paste from clipboard': 'Pegar desde el portapapeles',
   'Retry duplicate check': 'Reintentar la comprobación de duplicados',
   'Duplicate check required': 'Se requiere comprobar duplicados',
+  'Edit search term': 'Editar término de búsqueda',
   'There are no products to import. Include the header row and product list.':
       'No hay productos para importar. Incluye la fila de encabezados y la lista de productos.',
   'The clipboard is empty. Copy an Excel table or product list first.':

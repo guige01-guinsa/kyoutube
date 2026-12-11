@@ -1452,6 +1452,7 @@ const Map<String, String> koreanUiTranslations = <String, String>{
       'Use a password different from your current one.',
   '검색': 'Search',
   '다시 검색': 'Search again',
+  '검색어 수정': 'Edit search term',
   '검색 지우기': 'Clear search',
   '추천 검색': 'Recommended search',
   '내 레시피 검색': 'Search my recipes',
