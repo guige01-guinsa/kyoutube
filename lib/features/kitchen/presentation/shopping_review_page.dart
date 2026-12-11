@@ -143,6 +143,7 @@ class _ShoppingReviewPageState extends ConsumerState<ShoppingReviewPage> {
 
     final List<ShoppingReviewDraftItem> items =
         draft.items.map((ShoppingReviewDraftItem item) {
+      if (item.purchaseConfirmed && item.name.trim().isNotEmpty) return item;
       final String existingName = item.name.trim();
       final String guessedName = _guessIngredientName(item.ingredientText);
       final bool isLegacyGeneratedName = RegExp(
@@ -193,10 +194,7 @@ class _ShoppingReviewPageState extends ConsumerState<ShoppingReviewPage> {
 
   String _shoppingNumber(double value) => value == value.roundToDouble()
       ? value.toInt().toString()
-      : value
-          .toStringAsFixed(3)
-          .replaceFirst(RegExp(r'0+$'), '')
-          .replaceFirst(RegExp(r'\.$'), '');
+      : value.toString();
 
   void _applyServings() {
     final base = parseUserNumber(_recipeServings.text);
@@ -234,6 +232,8 @@ class _ShoppingReviewPageState extends ConsumerState<ShoppingReviewPage> {
       createIdempotencyKey: draft.createIdempotencyKey,
       createdAt: draft.createdAt,
       updatedAt: DateTime.now().toUtc(),
+      recipeServings: draft.recipeServings,
+      targetServings: draft.targetServings,
       items: List<ShoppingReviewDraftItem>.unmodifiable(items),
     );
   }
