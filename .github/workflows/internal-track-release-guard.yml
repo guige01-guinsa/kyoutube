@@ -29,11 +29,6 @@ on:
         options:
           - windows-latest
           - ubuntu-latest
-      youtubeSearchEnabled:
-        description: "Enable authenticated YouTube recipe search in the release AAB"
-        type: boolean
-        required: false
-        default: true
       simplePreview:
         description: "Build the simplified Recipe Scout user interface"
         type: boolean
@@ -174,10 +169,6 @@ jobs:
             "-PublicRecipeSyncWorkerSecret", $env:PUBLIC_RECIPE_SYNC_WORKER_SECRET,
             "-PublicRecipeSyncSmokeSize", "${{ inputs.publicRecipeSyncSmokeSize || 1 }}"
           )
-
-          if ("${{ github.event_name == 'push' || inputs.youtubeSearchEnabled }}" -eq "true") {
-            $args += "-EnableYoutubeSearch"
-          }
 
           if ("${{ inputs.simplePreview }}" -eq "true") {
             $number = [long]"${{ inputs.buildNumber || 0 }}"

@@ -31,10 +31,7 @@ param(
 
     [Parameter(Mandatory = $false)]
     [ValidateRange(1, 2100000000)]
-    [int]$BuildNumber,
-
-    [Parameter(Mandatory = $false)]
-    [switch]$EnableYoutubeSearch
+    [int]$BuildNumber
 )
 
 $ErrorActionPreference = "Stop"
@@ -324,8 +321,6 @@ if ($PSBoundParameters.ContainsKey("BuildNumber")) {
     $buildArgs += "--build-number=$BuildNumber"
 }
 
-# Existing dispatch callers may still pass EnableYoutubeSearch. The current
-# authenticated YouTube search route is enabled by default; keep compatibility.
 & $FlutterPath @buildArgs
 if ($LASTEXITCODE -ne 0) {
     throw "flutter build appbundle failed with exit code $LASTEXITCODE"
