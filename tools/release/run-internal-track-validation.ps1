@@ -276,22 +276,26 @@ Assert-PathExists -Path $keystoreFullPath -Hint "Place the upload keystore at th
 Write-Host "[3/6] Checking Firebase Android config..."
 Assert-PathExists -Path "android/app/google-services.json" -Hint "Download from Firebase Console for package name and place under android/app/."
 $firebaseConfig = Get-Content "android/app/google-services.json" -Raw | ConvertFrom-Json
-$firebaseClients = @($firebaseConfig.client)
-$androidOAuthClients = @(
-    $firebaseClients.client_info.android_client_info.package_name |
-        Where-Object { $_ -eq "com.kyoutube.app" }
-)
-$oauthClientTypes = @(
-    $firebaseClients.oauth_client.client_type |
-        Where-Object { $null -ne $_ }
-)
+if ($EnableSimplePreview.IsPresent) {
+    & (Join-Path $PSScriptRoot 'verify-preview-firebase.ps1') -Config $firebaseConfig
+} else {
+    $firebaseClients = @($firebaseConfig.client)
+    $androidOAuthClients = @(
+        $firebaseClients.client_info.android_client_info.package_name |
+            Where-Object { $_ -eq "com.kyoutube.app" }
+    )
+    $oauthClientTypes = @(
+        $firebaseClients.oauth_client.client_type |
+            Where-Object { $null -ne $_ }
+    )
 
-if ($androidOAuthClients.Count -eq 0) {
-    throw "Firebase Android config does not contain package com.kyoutube.app. Download the correct google-services.json."
-}
+    if ($androidOAuthClients.Count -eq 0) {
+        throw "Firebase Android config does not contain package com.kyoutube.app. Download the correct google-services.json."
+    }
 
-if (1 -notin $oauthClientTypes -or 3 -notin $oauthClientTypes) {
-    throw "Firebase Android config is missing Android or Web OAuth clients required for Google Sign-In. Download it again after registering both app signing certificates."
+    if (1 -notin $oauthClientTypes -or 3 -notin $oauthClientTypes) {
+        throw "Firebase Android config is missing Android or Web OAuth clients required for Google Sign-In. Download it again after registering both app signing certificates."
+    }
 }
 
 Write-Host "[4/6] Building signed release appbundle..."

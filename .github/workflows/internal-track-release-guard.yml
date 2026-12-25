@@ -1,8 +1,4 @@
-name: Internal Track Release Guard
-
-# Temporary branch meta/internal-aab-8bedead only. Do not merge.
-# Source: 8bedead869f021ac77900170758bac9af76e11fb
-# One approved push from the reviewed commit only. No Play upload.
+name: Preview configuration check only
 on:
   push:
     branches: ['meta/internal-aab-8bedead']
@@ -12,158 +8,30 @@ permissions:
   contents: read
 
 jobs:
-  release_guard:
+  check_preview:
     if: >-
-      github.event_name == 'push' &&
       github.ref == 'refs/heads/meta/internal-aab-8bedead' &&
-      github.event.before == '8bedead869f021ac77900170758bac9af76e11fb' &&
+      github.event.before == '017d700089b50a9e0e80e1077a26261791d3639f' &&
       github.run_attempt == '1'
-    env:
-      PLAY_CODE: '104'
     runs-on: windows-latest
-    timeout-minutes: 35
+    timeout-minutes: 5
     steps:
-      - name: Validate preview-only inputs
-        shell: pwsh
-        run: |
-          if ($env:GITHUB_REF -cne 'refs/heads/meta/internal-aab-8bedead' -or
-              $env:PLAY_CODE -cne '104') {
-            throw "Unexpected branch or invalid preview version code."
-          }
-
-      - name: Checkout reviewed source
-        uses: actions/checkout@v5
+      - uses: actions/checkout@v5
         with:
-          ref: 8bedead869f021ac77900170758bac9af76e11fb
           persist-credentials: false
-
-      - name: Verify pinned source
-        shell: pwsh
-        run: |
-          if ((git rev-parse HEAD) -cne '8bedead869f021ac77900170758bac9af76e11fb') {
-            throw "Source mismatch"
-          }
-
-      - name: Setup Java
-        uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: "17"
-
-      - name: Setup Flutter
-        uses: subosito/flutter-action@v2
-        timeout-minutes: 15
-        with:
-          flutter-version: 3.44.8
-          cache: false
-
-      - name: Get and verify bundletool
+      - name: Parse the release script and test Firebase validation
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $jar = Join-Path $env:RUNNER_TEMP 'bundletool.jar'
-          Invoke-WebRequest -Uri 'https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar' -OutFile $jar
-          if ((Get-FileHash $jar -Algorithm SHA256).Hash -ne 'a099cfa1543f55593bc2ed16a70a7c67fe54b1747bb7301f37fdfd6d91028e29') {
-            throw "Unexpected bundletool digest"
-          }
-
-      - name: Prepare signing and Firebase files
+          $null = [scriptblock]::Create((Get-Content tools/release/run-internal-track-validation.ps1 -Raw))
+          & ./tools/release/tests/test-preview-firebase.ps1
+      - name: Verify Firebase and Supabase callback configuration without building
         shell: pwsh
         env:
-          ANDROID_KEY_PROPERTIES: ${{ secrets.ANDROID_KEY_PROPERTIES }}
-          ANDROID_UPLOAD_KEYSTORE_BASE64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
-          ANDROID_GOOGLE_SERVICES_JSON: ${{ secrets.ANDROID_GOOGLE_SERVICES_JSON }}
+          CONFIG_JSON: ${{ secrets.ANDROID_GOOGLE_SERVICES_JSON }}
         run: |
-          foreach ($name in @('ANDROID_KEY_PROPERTIES','ANDROID_UPLOAD_KEYSTORE_BASE64','ANDROID_GOOGLE_SERVICES_JSON')) {
-            if ([string]::IsNullOrWhiteSpace([Environment]::GetEnvironmentVariable($name))) {
-              throw "Required signing or Firebase configuration missing: $name"
-            }
-          }
-          Set-Content -Path android/key.properties -Value $env:ANDROID_KEY_PROPERTIES -NoNewline
-          Set-Content -Path android/app/google-services.json -Value $env:ANDROID_GOOGLE_SERVICES_JSON -NoNewline
-
-          $keystoreBytes = [System.Convert]::FromBase64String($env:ANDROID_UPLOAD_KEYSTORE_BASE64)
-          $storeFileLine = $env:ANDROID_KEY_PROPERTIES -split "`r?`n" |
-            Where-Object { $_ -match '^\s*storeFile\s*=' } |
-            Select-Object -First 1
-
-          if ([string]::IsNullOrWhiteSpace($storeFileLine)) {
-            throw "CI pipeline guard: ANDROID_KEY_PROPERTIES is missing storeFile."
-          }
-
-          $storeFileValue = ($storeFileLine -split "=", 2)[1].Trim()
-          if ([System.IO.Path]::IsPathRooted($storeFileValue)) {
-            throw "CI pipeline guard: storeFile must be relative to android/app."
-          }
-
-          $androidRoot = [System.IO.Path]::GetFullPath("android")
-          $keystoreOutputPath = [System.IO.Path]::GetFullPath(
-            (Join-Path "android/app" $storeFileValue)
-          )
-
-          if (-not $keystoreOutputPath.StartsWith(
-            $androidRoot + [System.IO.Path]::DirectorySeparatorChar,
-            [System.StringComparison]::OrdinalIgnoreCase
-          )) {
-            throw "CI pipeline guard: storeFile must resolve inside android/."
-          }
-
-          New-Item `
-            -ItemType Directory `
-            -Path (Split-Path $keystoreOutputPath -Parent) `
-            -Force | Out-Null
-
-          [System.IO.File]::WriteAllBytes(
-            $keystoreOutputPath,
-            $keystoreBytes
-          )
-
-      - name: Configure Gradle for Windows runner
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: Add-Content -Path android/gradle.properties -Value "`nkotlin.incremental=false"
-
-      - name: Build signed simple preview without production sync
-        shell: pwsh
-        env:
-          SUPABASE_URL_PRODUCTION: ${{ secrets.SUPABASE_URL_PRODUCTION }}
-          SUPABASE_ANON_KEY_PRODUCTION: ${{ secrets.SUPABASE_ANON_KEY_PRODUCTION }}
-        run: |
-          # Use release icon packaging and report the actual build number in app telemetry.
-          $env:PREVIEW_FLUTTER = (Get-Command flutter).Source
-          $wrapper = Join-Path $env:RUNNER_TEMP 'preview-flutter.ps1'
-          Set-Content -LiteralPath $wrapper -Value '& $env:PREVIEW_FLUTTER @args --no-tree-shake-icons "--dart-define=APP_BUILD=1.0.1+104"'
-          $options = @{
-            FlutterPath = $wrapper
-            SupabaseUrlProduction = $env:SUPABASE_URL_PRODUCTION
-            SupabaseAnonKeyProduction = $env:SUPABASE_ANON_KEY_PRODUCTION
-            SkipPublicRecipeSyncSmoke = $true
-            EnableSimplePreview = $true
-            BuildNumber = [int]$env:PLAY_CODE
-          }
-          & ./tools/release/run-internal-track-validation.ps1 @options
-          if ($LASTEXITCODE -ne 0) { throw 'Build failed' }
-
-      - name: Check final AAB identity, assets, optimization and signing
-        shell: pwsh
-        run: |
-          $bundle = 'build/app/outputs/bundle/release/app-release.aab'
           $ErrorActionPreference = 'Stop'
-          $jar = Join-Path $env:RUNNER_TEMP 'bundletool.jar'
-          & ./tools/release/verify-aab-manifest.ps1 -BundlePath $bundle -VersionCode ([int]$env:PLAY_CODE) -VersionName '1.0.1' -BundletoolPath $jar
-          & ./tools/release/verify-aab-assets.ps1 -BundlePath $bundle
-          & ./tools/release/verify-aab-optimization.ps1 -BundlePath $bundle
-          $result = & jarsigner -J-Duser.language=en -verify $bundle 2>&1
-          if ($LASTEXITCODE -ne 0 -or ($result -join ' ') -notmatch 'jar verified[.]' -or ($result -join ' ') -match 'unsigned entries') {
-            throw "AAB signature verification failed"
-          }
-          $hash = (Get-FileHash -Algorithm SHA256 $bundle).Hash
-          Write-Host "Verified simple preview com.kyoutube.app 1.0.1+$env:PLAY_CODE SHA256 $hash"
-
-      - name: Save only the verified preview bundle to GitHub Actions
-        uses: actions/upload-artifact@v4
-        with:
-          name: simple-preview-8bedead-v104
-          path: build/app/outputs/bundle/release/app-release.aab
-          if-no-files-found: error
-          retention-days: 3
+          try { $config = ConvertFrom-Json -InputObject $env:CONFIG_JSON -ErrorAction Stop }
+          catch { throw 'Missing or invalid Firebase configuration.' }
+          & ./tools/release/verify-preview-firebase.ps1 -Config $config
+          Write-Host 'Verified Firebase Core, Messaging and Supabase browser sign-in configuration.'
