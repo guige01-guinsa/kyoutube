@@ -1,3 +1,4 @@
+import '../../../core/config/simple_mode.dart';
 import '../../../core/auth/auth_return.dart';
 import '../../workspace/presentation/workspace_frame.dart';
 import 'package:flutter/material.dart';
@@ -41,9 +42,9 @@ class _MyRecipesPageState extends ConsumerState<MyRecipesPage>
   void initState() {
     super.initState();
     _tabController = TabController(
-      length: 2,
+      length: SimpleMode.enabled ? 1 : 2,
       vsync: this,
-      initialIndex: widget.initialTab.clamp(0, 1).toInt(),
+      initialIndex: SimpleMode.enabled ? 0 : widget.initialTab.clamp(0, 1).toInt(),
     );
   }
 
@@ -133,6 +134,7 @@ class _MyRecipesPageState extends ConsumerState<MyRecipesPage>
       appBar: AppBar(
         title: Text(libraryTitle),
         actions: [
+          if (!SimpleMode.enabled)
           IconButton(
               key: const Key('recipe-professional-tools'),
               tooltip: context.tr('전문 도구'),
@@ -165,7 +167,7 @@ class _MyRecipesPageState extends ConsumerState<MyRecipesPage>
               icon: const Icon(Icons.add_circle_outline),
             ),
         ],
-        bottom: TabBar(
+        bottom: SimpleMode.enabled ? null : TabBar(
           controller: _tabController,
           tabs: <Widget>[
             Tab(
@@ -227,7 +229,8 @@ class _MyRecipesPageState extends ConsumerState<MyRecipesPage>
                       return const Center(child: CircularProgressIndicator());
                     },
                   ),
-                  const RecipeSearchExclusionsPage(showAppBar: false),
+                  if (!SimpleMode.enabled)
+                    const RecipeSearchExclusionsPage(showAppBar: false),
                 ],
               ))),
     );

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/config/simple_mode.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/scout_desktop_header.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -40,6 +41,14 @@ class WorkspaceFrame extends ConsumerWidget {
         uri.pathSegments.first == 'business-workspaces') {
       return WorkspaceScope(
           child: BusinessWorkspaceFrame(location: uri, child: child));
+    }
+    if (SimpleMode.enabled) {
+      return WorkspaceScope(
+        child: Scaffold(
+          body: child,
+          bottomNavigationBar: const _FrameNavigation(),
+        ),
+      );
     }
     final profile = ref.watch(workspaceProfileProvider).valueOrNull;
     final mode = profile?.active ?? WorkspaceMode.personal;

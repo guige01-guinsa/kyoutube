@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/config/simple_mode.dart';
 import '../../../core/localization/app_localizations.dart';
 import '../domain/workspace_profile.dart';
 export 'workspace_space_button.dart' show WorkspaceModeButton;
@@ -117,7 +118,13 @@ const workspaceMore =
 
 List<WorkspaceLink> primaryWorkspaceLinks(WorkspaceMode mode,
         {WorkspaceProfile? profile, bool compact = false}) =>
-    mode == WorkspaceMode.supplier
+    SimpleMode.enabled
+        ? [
+            const WorkspaceLink('/', '홈', 'Home', Icons.home_outlined),
+            const WorkspaceLink('/my-recipes', '내 레시피', 'My recipes', Icons.menu_book_outlined),
+            workspaceShopping,
+          ]
+        : mode == WorkspaceMode.supplier
         ? [workspaceHome, workspaceProducts, workspaceTerms, workspaceMore]
         : [workspaceSearch, workspaceRecipes, workspaceShopping, workspaceMore];
 List<WorkspaceLink> focusedWorkspaceLinks(WorkspaceMode mode,
@@ -171,6 +178,17 @@ bool isRecipeCollectionPath(String path) =>
 /// Related tools retain a meaningful section even when they are secondary tools.
 String workspaceSectionPath(String path, WorkspaceMode mode,
     {WorkspaceProfile? profile}) {
+  if (SimpleMode.enabled) {
+    if (path == '/my-recipes' || path.startsWith('/my-recipes/') ||
+        path == '/creator' || path.startsWith('/creator/')) {
+      return '/my-recipes';
+    }
+    if (path == '/shopping' || path.startsWith('/shopping/') ||
+        path == '/shopping-review' || path == '/kitchen') {
+      return '/shopping';
+    }
+    return '/';
+  }
   if (mode == WorkspaceMode.supplier) {
     if (path == '/workspace') return '/workspace';
     if (path == '/supplier-business') return path;

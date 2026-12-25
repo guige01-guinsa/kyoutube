@@ -1,3 +1,4 @@
+import '../../../core/config/simple_mode.dart';
 import '../../marketing/application/marketing_providers.dart';
 import 'package:flutter/material.dart';
 import 'package:k_youtube/core/localization/localized_text.dart';
@@ -256,6 +257,7 @@ class _AccountPageState extends ConsumerState<AccountPage> {
               const SizedBox(height: 28),
               _settingsGroup(
                   isEnglish ? 'Workspace & security' : '이용 설정과 보안', <Widget>[
+                if (!SimpleMode.enabled)
                 ListTile(
                   leading: const Icon(Icons.tune),
                   title:
@@ -285,7 +287,8 @@ class _AccountPageState extends ConsumerState<AccountPage> {
                       ? null
                       : () => context.push(AppRoutes.membership),
                 ),
-                if (ref.watch(marketingAdminProvider).valueOrNull == true)
+                if (!SimpleMode.enabled &&
+                    ref.watch(marketingAdminProvider).valueOrNull == true)
                   ListTile(
                     leading: const Icon(Icons.campaign_outlined),
                     title: const LocalizedText('마케팅 자동화'),

@@ -1,3 +1,4 @@
+import '../../../core/config/simple_mode.dart';
 import 'package:k_youtube/core/widgets/scout_page.dart';
 import 'dart:async';
 
@@ -276,7 +277,9 @@ class _YoutubeRecipeEnrichmentPageState
                             suggestion == null
                                 ? (_isGenerating
                                     ? '영상 속 요리 정보를 정리하고 있어요.'
-                                    : '설명 기반 자동 초안 또는 영상 분석을 선택해 주세요.')
+                                    : SimpleMode.enabled
+                                        ? '레시피 정리하기를 눌러 시작하세요.'
+                                        : '설명 기반 자동 초안 또는 영상 분석을 선택해 주세요.')
                                 : '초안이 준비됐어요. 재료와 분량을 확인해 주세요.',
                             style: Theme.of(context).textTheme.bodySmall),
                       ]),
@@ -301,10 +304,17 @@ class _YoutubeRecipeEnrichmentPageState
                   ),
                 const SizedBox(height: 20),
                 if (!_isGenerating)
-                  YoutubeDraftMethods(
-                    onStandard: () => _generate(),
-                    onVideo: () => _generate(videoAnalysis: true),
-                  ),
+                  if (SimpleMode.enabled && _error == null)
+                    FilledButton.icon(
+                      onPressed: () => _generate(),
+                      icon: const Icon(Icons.auto_awesome),
+                      label: const LocalizedText('레시피 정리하기'),
+                    )
+                  else
+                    YoutubeDraftMethods(
+                      onStandard: () => _generate(),
+                      onVideo: () => _generate(videoAnalysis: true),
+                    ),
                 if (suggestion == null) ...<Widget>[
                   if (_isGenerating) ...<Widget>[
                     LinearProgressIndicator(
@@ -329,7 +339,8 @@ class _YoutubeRecipeEnrichmentPageState
                       ),
                     const SizedBox(height: 12),
                   ],
-                  if (!_isGenerating) ...<Widget>[
+                  if (!_isGenerating &&
+                      (!SimpleMode.enabled || _error != null)) ...<Widget>[
                     Card(
                       child: Padding(
                         padding: const EdgeInsets.all(14),

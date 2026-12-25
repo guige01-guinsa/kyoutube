@@ -1,3 +1,4 @@
+import '../../../core/config/simple_mode.dart';
 import '../../../core/auth/auth_return.dart';
 import 'purchase_cleanup_menu.dart';
 import 'package:flutter/material.dart';
@@ -36,6 +37,32 @@ class ShoppingHubPage extends ConsumerWidget {
 
     final owner = ref.watch(activeAccountIdProvider);
     final requests = view == 'requests' || requestId != null;
+    if (SimpleMode.enabled && !requests) {
+      return Scaffold(
+        appBar: AppBar(title: Text(t('장보기', 'Shopping'))),
+        body: owner == null
+            ? Center(
+                child: FilledButton(
+                  onPressed: () => context.push(loginFor(
+                      GoRouterState.of(context).uri.toString(), resume: true)),
+                  child: Text(t('로그인하고 장보기', 'Sign in to shop')),
+                ),
+              )
+            : KitchenPage(
+          key: ValueKey('simple-shopping:$owner:$listId'),
+          embedded: true,
+          listId: listId,
+          onCompleted: () {
+            if (context.mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text(t('장보기를 완료했어요.', 'Shopping complete.'))),
+              );
+              context.go('/shopping');
+            }
+          },
+        ),
+      );
+    }
     final panel = requests
         ? 'requests'
         : view == 'lists'

@@ -1,3 +1,6 @@
+import '../config/simple_mode.dart';
+import '../../features/home/presentation/simple_home_page.dart';
+import '../../features/home/presentation/simple_youtube_import_page.dart';
 import '../../features/marketing/presentation/marketing_page.dart';
 import '../../features/marketing/presentation/standard_studio_page.dart';
 import '../auth/auth_return.dart';
@@ -173,7 +176,7 @@ class AppRouter {
       }
       return legacyShoppingRedirect(state.uri);
     },
-    initialLocation: AppRoutes.workspace,
+    initialLocation: SimpleMode.enabled ? AppRoutes.home : AppRoutes.workspace,
     errorBuilder: (BuildContext context, GoRouterState state) {
       return const _RouteErrorPage(
         message: '요청한 페이지를 찾을 수 없습니다.',
@@ -445,9 +448,11 @@ class AppRouter {
                     WorkspaceSwitchPage(mode: state.pathParameters['mode']!)),
             GoRoute(
                 path: AppRoutes.workspace,
-                builder: (_, state) => WorkspacePage(
-                    personalStudio:
-                        state.uri.queryParameters['area'] == 'personal')),
+                builder: (_, state) => SimpleMode.enabled
+                    ? const SimpleHomePage()
+                    : WorkspacePage(
+                        personalStudio:
+                            state.uri.queryParameters['area'] == 'personal')),
             GoRoute(
                 path: AppRoutes.supplierDirectory,
                 builder: (_, state) => SupplierDirectoryPage(
@@ -590,7 +595,9 @@ class AppRouter {
             GoRoute(
               path: AppRoutes.home,
               builder: (BuildContext context, GoRouterState state) =>
-                  const HomePage(),
+                  SimpleMode.enabled
+                      ? const SimpleHomePage()
+                      : const HomePage(),
             ),
 
             GoRoute(
@@ -600,6 +607,14 @@ class AppRouter {
                 initialQuery: state.uri.queryParameters['q'] ?? '',
               ),
             ),
+
+            if (SimpleMode.enabled)
+              GoRoute(
+                path: '/simple/import',
+                builder: (_, state) => SimpleYoutubeImportPage(
+                  rawUrl: state.uri.queryParameters['url'] ?? '',
+                ),
+              ),
 
             // YouTube recipe search.
             GoRoute(
