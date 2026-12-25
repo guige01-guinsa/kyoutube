@@ -1,4 +1,5 @@
 import '../../../core/localization/localized_text.dart';
+import '../../../core/config/simple_mode.dart';
 import '../../../core/auth/auth_return.dart';
 import 'package:flutter/material.dart';
 import '../../../core/theme/app_theme.dart';
@@ -391,8 +392,8 @@ class WorkspaceMenuPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     String tr(String ko, String en) => workspaceText(context, ko, en);
     final profile = ref.watch(workspaceProfileProvider).valueOrNull;
-    final isAdmin =
-        ref.watch(membershipInfoProvider).valueOrNull?.isAdmin ?? false;
+    final membership = ref.watch(membershipInfoProvider).valueOrNull;
+    final isAdmin = membership?.isAdmin ?? false;
     final mode = profile?.active ?? WorkspaceMode.personal;
     Widget tile(WorkspaceLink link) => Card(
         margin: const EdgeInsets.only(bottom: 10),
@@ -427,10 +428,20 @@ class WorkspaceMenuPage extends ConsumerWidget {
                         onTap: () => context.go(AppRoutes.membershipAdmin)),
                   const Divider(),
                   tile(workspaceTeam),
+                  if (SimpleMode.enabled &&
+                      (membership?.isPaid == true || isAdmin ||
+                          profile?.enabled.contains(WorkspaceMode.professional) == true)) ...[
+                    tile(workspaceChef),
+                    tile(workspacePurchases),
+                    tile(workspaceContacts),
+                    tile(workspaceRequests),
+                    tile(workspaceLedger),
+                    tile(workspaceSales),
+                  ],
                   if (mode == WorkspaceMode.supplier) ...[
                     tile(workspaceBusiness),
                     tile(workspaceDirectory),
-                  ] else if (profile?.enabled
+                  ] else if (!SimpleMode.enabled && profile?.enabled
                           .contains(WorkspaceMode.professional) ==
                       true)
                     tile(workspaceSales),

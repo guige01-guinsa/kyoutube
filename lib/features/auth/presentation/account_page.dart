@@ -257,6 +257,16 @@ class _AccountPageState extends ConsumerState<AccountPage> {
               const SizedBox(height: 28),
               _settingsGroup(
                   isEnglish ? 'Workspace & security' : '이용 설정과 보안', <Widget>[
+                if (SimpleMode.enabled)
+                  ListTile(
+                    leading: const Icon(Icons.more_horiz),
+                    title: const LocalizedText('더보기'),
+                    subtitle: const LocalizedText('전문·공급업체 기능 설정'),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: _isProcessing
+                        ? null
+                        : () => context.push('/workspace-menu'),
+                  ),
                 if (!SimpleMode.enabled)
                 ListTile(
                   leading: const Icon(Icons.tune),

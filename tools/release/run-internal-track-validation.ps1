@@ -24,7 +24,17 @@ param(
     [int]$PublicRecipeSyncSmokeSize = 1,
 
     [Parameter(Mandatory = $false)]
-    [switch]$SkipPublicRecipeSyncSmoke
+    [switch]$SkipPublicRecipeSyncSmoke,
+
+    [Parameter(Mandatory = $false)]
+    [switch]$EnableSimplePreview,
+
+    [Parameter(Mandatory = $false)]
+    [ValidateRange(1, 2100000000)]
+    [int]$BuildNumber,
+
+    [Parameter(Mandatory = $false)]
+    [switch]$EnableYoutubeSearch
 )
 
 $ErrorActionPreference = "Stop"
@@ -306,6 +316,16 @@ if (-not [string]::IsNullOrWhiteSpace($DartDefineFile)) {
     $buildArgs += "--dart-define=APP_ENV=production"
 }
 
+if ($EnableSimplePreview.IsPresent) {
+    $buildArgs += "--dart-define=RECIPE_SCOUT_SIMPLE=true"
+}
+
+if ($PSBoundParameters.ContainsKey("BuildNumber")) {
+    $buildArgs += "--build-number=$BuildNumber"
+}
+
+# Existing dispatch callers may still pass EnableYoutubeSearch. The current
+# authenticated YouTube search route is enabled by default; keep compatibility.
 & $FlutterPath @buildArgs
 if ($LASTEXITCODE -ne 0) {
     throw "flutter build appbundle failed with exit code $LASTEXITCODE"
@@ -320,4 +340,4 @@ if ($SkipPublicRecipeSyncSmoke.IsPresent) {
 
 Write-Host "[6/6] Build completed."
 Write-Host "Output: build/app/outputs/bundle/release/app-release.aab"
-Write-Host "Next: upload this AAB to Play Console Internal testing track."
+Write-Host "Next: verify release artifact, Play version code and device QA before submission."

@@ -34,6 +34,16 @@ on:
         type: boolean
         required: false
         default: true
+      simplePreview:
+        description: "Build the simplified Recipe Scout user interface"
+        type: boolean
+        required: false
+        default: false
+      buildNumber:
+        description: "Confirmed unused Google Play version code (required for simplePreview)"
+        type: number
+        required: false
+        default: 0
       flutterVersion:
         description: "Pinned Flutter SDK version"
         type: string
@@ -167,6 +177,14 @@ jobs:
 
           if ("${{ github.event_name == 'push' || inputs.youtubeSearchEnabled }}" -eq "true") {
             $args += "-EnableYoutubeSearch"
+          }
+
+          if ("${{ inputs.simplePreview }}" -eq "true") {
+            $number = [long]"${{ inputs.buildNumber || 0 }}"
+            if ($number -lt 1 -or $number -gt 2100000000) {
+              throw "A confirmed unused Google Play version code is required for the simple preview release."
+            }
+            $args += @("-EnableSimplePreview", "-BuildNumber", "$number")
           }
 
           if ($IsWindows) {
