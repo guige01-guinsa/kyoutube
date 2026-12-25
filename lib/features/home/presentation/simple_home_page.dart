@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/localization/app_localizations.dart';
 import '../domain/simple_recipe_input.dart';
 
 /// Low-friction home: all search entry points start with one input.
@@ -16,7 +17,7 @@ class _SimpleHomePageState extends State<SimpleHomePage> {
   String? _error;
 
   String _t(String ko, String en) =>
-      Localizations.localeOf(context).languageCode == 'ko' ? ko : en;
+      AppLocalizations.of(context).bilingual(ko, en);
 
   void _submit(String value) {
     final destination = SimpleRecipeInput.destination(value);
@@ -39,9 +40,11 @@ class _SimpleHomePageState extends State<SimpleHomePage> {
 
   @override
   Widget build(BuildContext context) {
-    final examples = Localizations.localeOf(context).languageCode == 'ko'
-        ? const ['김치찌개', '계란, 두부', '간단한 저녁 요리']
-        : const ['Kimchi stew', 'Eggs, tofu', 'Easy dinner'];
+    final examples = [
+      _t('김치찌개', 'Kimchi stew'),
+      _t('계란, 두부', 'Eggs, tofu'),
+      _t('간단한 저녁 요리', 'Easy dinner'),
+    ];
     return Scaffold(
       appBar: AppBar(
         title: Text(_t('레시피 스카우트', 'Recipe Scout')),

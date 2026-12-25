@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/auth/auth_return.dart';
+import '../../../core/localization/app_localizations.dart';
 import '../../auth/application/auth_providers.dart';
 import '../../recipes/domain/recipe.dart';
 import '../../recipes/presentation/youtube_recipe_enrichment_page.dart';
@@ -17,8 +18,8 @@ class SimpleYoutubeImportPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final ko = Localizations.localeOf(context).languageCode == 'ko';
-    String t(String korean, String english) => ko ? korean : english;
+    String t(String korean, String english) =>
+        AppLocalizations.of(context).bilingual(korean, english);
     final url = SimpleRecipeInput.youtubeUrl(rawUrl);
     final auth = ref.watch(authUserProvider);
     return Scaffold(

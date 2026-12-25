@@ -1,3 +1,4 @@
+import 'simple_preview_translations.dart';
 import 'spanish_catalog.dart';
 import 'standard_studio_spanish.dart';
 import 'shopping_market_translations.dart';
@@ -8,6 +9,7 @@ const spanishUiTranslations = <String, String>{
   ...standardStudioSpanish,
   ...spanishCatalog,
   ...shoppingMarketSpanish,
+  ...simplePreviewSpanish,
   'This ingredient is already selected.': 'Ya seleccionaste este ingrediente.',
   'Uploading': 'Subiendo',
   'Marketing automation': 'Automatización de marketing',
