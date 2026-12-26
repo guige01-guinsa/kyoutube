@@ -22,9 +22,18 @@ String? safeAuthReturn(String? value) {
   }
   if (uri.path == '/simple/import') return uri.toString();
   const roots = [
-    'workspace', 'search', 'membership', 'shopping', 'shopping-review',
-    'kitchen', 'account', 'my-recipes', 'recipes', 'creator',
-    'ingredient-search', 'youtube',
+    'workspace',
+    'search',
+    'membership',
+    'shopping',
+    'shopping-review',
+    'kitchen',
+    'account',
+    'my-recipes',
+    'recipes',
+    'creator',
+    'ingredient-search',
+    'youtube',
   ];
   if (uri.path.startsWith('/membership/')) return null;
   return roots.contains(uri.pathSegments.firstOrNull) ? uri.toString() : null;

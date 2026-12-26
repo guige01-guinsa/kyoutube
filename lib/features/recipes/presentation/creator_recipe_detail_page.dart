@@ -240,7 +240,8 @@ class CreatorRecipeDetailPage extends ConsumerWidget {
                     ref.invalidate(creatorRecipesProvider);
                     ref.invalidate(myUnifiedRecipesProvider);
 
-                    context.go('/creator/${Uri.encodeComponent(createdRecipeId)}');
+                    context
+                        .go('/creator/${Uri.encodeComponent(createdRecipeId)}');
                   }
                 },
                 icon: const Icon(Icons.auto_awesome),

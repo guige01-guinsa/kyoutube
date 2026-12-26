@@ -21,14 +21,6 @@ class MembershipFeaturesCard extends ConsumerWidget {
         features.when(
           data: (value) =>
               Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            LocalizedText(value.canManageCosts && value.canManageSales
-                ? '원가 · 판매가 · 매출 관리 이용 가능'
-                : '원가 · 판매가 · 매출은 비즈니스에서 제공합니다.'),
-            if (value.canShareRequestPdf) ...[
-              const SizedBox(height: 8),
-              const LocalizedText('구매 요청서 작성 · 텍스트 및 PDF 공유'),
-            ],
-            const SizedBox(height: 8),
             if (value.videoMonthlyLimit > 0)
               LocalizedText(
                   '${context.tr('영상 분석')} · ${value.videoMonthlyLimit} ${context.tr('회/월')}')

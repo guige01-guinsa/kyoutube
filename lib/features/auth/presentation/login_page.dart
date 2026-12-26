@@ -502,11 +502,12 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                                             false)
                                     ? null
                                     : _resendVerification,
-                                child: LocalizedText(Localizations.localeOf(context)
-                                            .languageCode ==
-                                        'en'
-                                    ? 'Resend verification email'
-                                    : '인증 이메일 다시 보내기')),
+                                child: LocalizedText(
+                                    Localizations.localeOf(context)
+                                                .languageCode ==
+                                            'en'
+                                        ? 'Resend verification email'
+                                        : '인증 이메일 다시 보내기')),
                           if (_message != null) ...<Widget>[
                             const SizedBox(height: 12),
                             Semantics(

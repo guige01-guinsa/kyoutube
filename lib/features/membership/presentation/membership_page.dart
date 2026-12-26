@@ -150,7 +150,8 @@ class _MembershipPageState extends ConsumerState<MembershipPage> {
                       Localizations.localeOf(context).languageCode != 'ko'
                           ? 'Change subscription'
                           : '구독 변경'),
-                  content: LocalizedText(Localizations.localeOf(context).languageCode ==
+                  content: LocalizedText(Localizations.localeOf(context)
+                              .languageCode ==
                           'en'
                       ? 'Your new plan starts at the next billing date. Current benefits stay available until then. Review the price and date in Google Play.'
                       : '새 요금제는 다음 결제일부터 적용됩니다. 그때까지 현재 기능을 이용합니다. Google Play에서 가격과 적용일을 확인해 주세요.'),
@@ -312,9 +313,6 @@ class _MembershipPageState extends ConsumerState<MembershipPage> {
                         allowance: english
                             ? 'AI drafts ${plan.ai}/month · Video analysis ${plan.video}/month'
                             : 'AI 초안 월 ${plan.ai}회 · 영상 분석 월 ${plan.video}회',
-                        description: english
-                            ? 'Stores ${plan.suppliers} · ${plan.requests == null ? 'No monthly request cap' : 'New requests ${plan.requests}/month'} · PDF included${plan.business ? '\nCosts, pricing and sales included' : '\nCosts and sales require Business'}'
-                            : '구매처 ${plan.suppliers}개 · 새 요청서 월 ${plan.requests == null ? '제한 없음' : '${plan.requests}건'} · PDF 제공${plan.business ? '\n원가·판매가·매출 제공' : '\n원가·매출은 비즈니스에서 제공'}',
                         selected: membership.valueOrNull?.planCode == plan.code,
                         enabled: !kIsWeb &&
                             !_loadingStore &&
@@ -332,8 +330,8 @@ class _MembershipPageState extends ConsumerState<MembershipPage> {
                       const SizedBox(height: 12),
                     ],
                     LocalizedText(english
-                        ? 'Annual plans are charged once per year. Monthly limits are the same for monthly and annual plans. Video analysis: up to 20 minutes per video; starting analysis counts toward the video limit. Saved data remains after expiry. Request storage: up to 1,000 records.'
-                        : '연간 요금은 1년치가 한 번에 결제됩니다. 같은 등급은 월간·연간의 월 사용 한도가 같습니다. 영상은 최대 20분이며 분석 시작 시 횟수가 차감됩니다. 만료 후에도 저장 데이터는 보관됩니다. 요청서는 최대 1,000건까지 보관합니다.'),
+                        ? 'Annual plans are charged once per year. Monthly limits are the same for monthly and annual plans. Video analysis: up to 20 minutes per video; starting analysis counts toward the video limit. Saved data remains after expiry.'
+                        : '연간 요금은 1년치가 한 번에 결제됩니다. 같은 등급은 월간·연간의 월 사용 한도가 같습니다. 영상은 최대 20분이며 분석 시작 시 횟수가 차감됩니다. 만료 후에도 저장 데이터는 보관됩니다.'),
                     if (_loadingStore) ...<Widget>[
                       const SizedBox(height: 12),
                       const LinearProgressIndicator(),
@@ -569,7 +567,6 @@ class _PlanCard extends StatelessWidget {
     required this.title,
     required this.price,
     required this.allowance,
-    required this.description,
     required this.selected,
     required this.enabled,
     required this.onPressed,
@@ -578,7 +575,6 @@ class _PlanCard extends StatelessWidget {
   final String title;
   final String price;
   final String allowance;
-  final String description;
   final bool selected;
   final bool enabled;
   final VoidCallback onPressed;
@@ -601,9 +597,6 @@ class _PlanCard extends StatelessWidget {
             ],
             const SizedBox(height: 10),
             LocalizedText(allowance),
-            const SizedBox(height: 4),
-            LocalizedText(description,
-                style: Theme.of(context).textTheme.bodySmall),
             if (!kIsWeb || selected) ...[
               const SizedBox(height: 14),
               SizedBox(

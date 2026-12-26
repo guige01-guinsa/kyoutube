@@ -8,10 +8,27 @@ import 'package:k_youtube/features/workspace/presentation/workspace_frame.dart';
 void main() {
   test('lite includes personal routes and excludes professional routes', () {
     final routes = AppRouter.router.configuration;
-    for (final path in ['/', '/shopping?list=abc', '/my-recipes', '/creator/new', '/search', '/simple/import', '/account', '/membership']) {
+    for (final path in [
+      '/',
+      '/shopping?list=abc',
+      '/my-recipes',
+      '/creator/new',
+      '/search',
+      '/simple/import',
+      '/account',
+      '/membership'
+    ]) {
       expect(routes.findMatch(Uri.parse(path)).isError, isFalse, reason: path);
     }
-    for (final path in ['/marketing', '/business', '/chef', '/operations', '/membership/admin', '/guide', '/suppliers']) {
+    for (final path in [
+      '/marketing',
+      '/business',
+      '/chef',
+      '/operations',
+      '/membership/admin',
+      '/guide',
+      '/suppliers'
+    ]) {
       expect(routes.findMatch(Uri.parse(path)).isError, isTrue, reason: path);
     }
   });
@@ -19,7 +36,8 @@ void main() {
   testWidgets('three destinations open personal pages', (tester) async {
     final router = GoRouter(routes: [
       ShellRoute(
-        builder: (_, state, child) => WorkspaceFrame(location: state.uri.toString(), child: child),
+        builder: (_, state, child) =>
+            WorkspaceFrame(location: state.uri.toString(), child: child),
         routes: [
           for (final path in ['/', '/my-recipes', '/shopping'])
             GoRoute(path: path, builder: (_, __) => Text(path)),
@@ -30,21 +48,46 @@ void main() {
     await tester.pumpWidget(MaterialApp.router(routerConfig: router));
     await tester.pumpAndSettle();
     expect(find.byType(NavigationDestination), findsNWidgets(3));
-    for (final entry in {Icons.menu_book_outlined: '/my-recipes', Icons.shopping_cart_outlined: '/shopping', Icons.home_outlined: '/'}.entries) {
+    for (final entry in {
+      Icons.menu_book_outlined: '/my-recipes',
+      Icons.shopping_cart_outlined: '/shopping',
+      Icons.home_outlined: '/'
+    }.entries) {
       await tester.tap(find.byIcon(entry.key).first);
       await tester.pumpAndSettle();
       expect(find.text(entry.value), findsOneWidget);
     }
   });
 
-  test('lite excludes document plugins, professional modules and large assets', () {
+  test('lite excludes document plugins, professional modules and large assets',
+      () {
     final manifest = File('pubspec.yaml').readAsStringSync();
-    for (final item in ['printing:', 'pdf:', 'file_selector:', 'share_plus:', 'assets/fonts/', 'assets/branding/', 'assets/guide/', 'assets/ingredients/']) {
+    for (final item in [
+      'printing:',
+      'pdf:',
+      'file_selector:',
+      'share_plus:',
+      'assets/fonts/',
+      'assets/branding/',
+      'assets/guide/',
+      'assets/ingredients/'
+    ]) {
       expect(manifest, isNot(contains(item)));
     }
-    for (final name in ['business', 'marketing', 'chef', 'operations', 'suppliers', 'guide']) {
+    for (final name in [
+      'business',
+      'marketing',
+      'chef',
+      'operations',
+      'suppliers',
+      'guide'
+    ]) {
       final dir = Directory('lib/features/$name');
-      expect(dir.existsSync() && dir.listSync(recursive: true).whereType<File>().isNotEmpty, isFalse, reason: name);
+      expect(
+          dir.existsSync() &&
+              dir.listSync(recursive: true).whereType<File>().isNotEmpty,
+          isFalse,
+          reason: name);
     }
   });
 }

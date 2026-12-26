@@ -51,10 +51,7 @@ class _KitchenCleanupOptions {
 }
 
 class KitchenPage extends ConsumerStatefulWidget {
-  const KitchenPage(
-      {super.key,
-      this.initialTab = 'shopping',
-      this.listId});
+  const KitchenPage({super.key, this.initialTab = 'shopping', this.listId});
 
   final String initialTab;
   final String? listId;
@@ -1116,7 +1113,8 @@ class _KitchenPageState extends ConsumerState<KitchenPage>
           title: '로그인이 필요합니다',
           message: '주방 재료와 장보기는 개인 데이터라 로그인 후 사용할 수 있습니다.',
           actionLabel: context.tr('로그인'),
-          onAction: () => context.push(loginFor(GoRouterState.of(context).uri.toString(), resume: true)),
+          onAction: () => context.push(
+              loginFor(GoRouterState.of(context).uri.toString(), resume: true)),
         ),
       );
     }

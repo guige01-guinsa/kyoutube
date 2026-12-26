@@ -16,6 +16,7 @@ import '../domain/recipe_library_name.dart';
 import '../../../core/localization/app_localizations.dart';
 import '../domain/unified_recipe.dart';
 import 'recipe_thumbnail.dart';
+import 'recipe_search_exclusions_page.dart';
 
 class MyRecipesPage extends ConsumerStatefulWidget {
   const MyRecipesPage({super.key});
@@ -113,6 +114,15 @@ class _MyRecipesPageState extends ConsumerState<MyRecipesPage> {
       appBar: AppBar(
         title: Text(libraryTitle),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.visibility_off_outlined),
+            tooltip: context.tr('검색 제외 레시피'),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const RecipeSearchExclusionsPage(),
+              ),
+            ),
+          ),
           if (MediaQuery.sizeOf(context).width < 480 ||
               MediaQuery.textScalerOf(context).scale(1) > 1.3)
             IconButton(
@@ -148,43 +158,43 @@ class _MyRecipesPageState extends ConsumerState<MyRecipesPage> {
                       ? 1180
                       : ScoutStyle.contentWidth),
               child: recipesAsync.when(
-                    data: (recipes) {
-                      return _MyRecipeList(
-                        recipes: recipes,
-                        searchController: _searchController,
-                        searchQuery: _searchQuery,
-                        onSearchChanged: (value) {
-                          setState(() {
-                            _searchQuery = value;
-                          });
-                        },
-                        onClearSearch: _clearSearch,
-                        sort: _sort,
-                        onSortChanged: (value) {
-                          setState(() {
-                            _sort = value;
-                          });
-                        },
-                        onRefresh: _refresh,
-                        onOpenRecipe: (recipe) {
-                          _openRecipe(context, recipe);
-                        },
-                      );
+                data: (recipes) {
+                  return _MyRecipeList(
+                    recipes: recipes,
+                    searchController: _searchController,
+                    searchQuery: _searchQuery,
+                    onSearchChanged: (value) {
+                      setState(() {
+                        _searchQuery = value;
+                      });
                     },
-                    error: (error, stackTrace) {
-                      return CenteredStateView(
-                        icon: Icons.cloud_off_outlined,
-                        title: '레시피를 불러오지 못했습니다',
-                        message: '잠시 후 다시 시도해 주세요.',
-                        actionLabel: context.tr('다시 시도'),
-                        onAction: () => ref.invalidate(
-                          myUnifiedRecipesProvider(_searchQuery),
-                        ),
-                      );
+                    onClearSearch: _clearSearch,
+                    sort: _sort,
+                    onSortChanged: (value) {
+                      setState(() {
+                        _sort = value;
+                      });
                     },
-                    loading: () {
-                      return const Center(child: CircularProgressIndicator());
+                    onRefresh: _refresh,
+                    onOpenRecipe: (recipe) {
+                      _openRecipe(context, recipe);
                     },
+                  );
+                },
+                error: (error, stackTrace) {
+                  return CenteredStateView(
+                    icon: Icons.cloud_off_outlined,
+                    title: '레시피를 불러오지 못했습니다',
+                    message: '잠시 후 다시 시도해 주세요.',
+                    actionLabel: context.tr('다시 시도'),
+                    onAction: () => ref.invalidate(
+                      myUnifiedRecipesProvider(_searchQuery),
+                    ),
+                  );
+                },
+                loading: () {
+                  return const Center(child: CircularProgressIndicator());
+                },
               ))),
     );
   }

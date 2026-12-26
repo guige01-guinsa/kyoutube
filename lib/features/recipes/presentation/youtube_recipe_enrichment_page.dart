@@ -336,8 +336,7 @@ class _YoutubeRecipeEnrichmentPageState
                       ),
                     const SizedBox(height: 12),
                   ],
-                  if (!_isGenerating &&
-                      _error != null) ...<Widget>[
+                  if (!_isGenerating && _error != null) ...<Widget>[
                     Card(
                       child: Padding(
                         padding: const EdgeInsets.all(14),

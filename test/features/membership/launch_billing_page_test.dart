@@ -19,7 +19,8 @@ import 'membership_features_test.dart' show account;
 void main() {
   setUpAll(() async {
     await (FontLoader('Roboto')
-          ..addFont(rootBundle.load('assets/fonts/NanumGothic-Regular.ttf')))
+          ..addFont(File('assets/fonts/NanumGothic-Regular.ttf')
+              .readAsBytes().then((data) => ByteData.sublistView(data))))
         .load();
     await (FontLoader('MaterialIcons')
           ..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf')))

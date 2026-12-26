@@ -18,18 +18,20 @@ class WorkspaceScope extends InheritedWidget {
 }
 
 class WorkspaceFrame extends StatelessWidget {
-  const WorkspaceFrame({super.key, required this.location, required this.child});
+  const WorkspaceFrame(
+      {super.key, required this.location, required this.child});
   final String location;
   final Widget child;
 
   @override
   Widget build(BuildContext context) => WorkspaceScope(
-    child: Scaffold(
-      body: child,
-      bottomNavigationBar: WorkspaceScope(
-        handlesNavigation: false,
-        child: ScoutNavigationBar(selectedIndex: liteTabIndex(Uri.parse(location).path)),
-      ),
-    ),
-  );
+        child: Scaffold(
+          body: child,
+          bottomNavigationBar: WorkspaceScope(
+            handlesNavigation: false,
+            child: ScoutNavigationBar(
+                selectedIndex: liteTabIndex(Uri.parse(location).path)),
+          ),
+        ),
+      );
 }

@@ -89,7 +89,8 @@ void main() {
   setUpAll(() async {
     for (final family in ['Roboto', 'Ahem', 'RecipeScoutKR']) {
       final font = FontLoader(family)
-        ..addFont(rootBundle.load('assets/fonts/NanumGothic-Regular.ttf'));
+        ..addFont(File('assets/fonts/NanumGothic-Regular.ttf')
+              .readAsBytes().then((data) => ByteData.sublistView(data)));
       await font.load();
     }
     final icons = FontLoader('MaterialIcons')
@@ -131,7 +132,7 @@ void main() {
 
   for (final admin in [false, true]) {
     testWidgets(
-        'account groups preserve admin visibility and place destructive actions last $admin',
+        'account groups omit admin controls and place destructive actions last $admin',
         (tester) async {
       tester.view.physicalSize = const Size(320, 900);
       tester.view.devicePixelRatio = 1;
@@ -141,7 +142,7 @@ void main() {
       await tester.pumpWidget(
           _app(const AccountPage(), boundary, scale: 2, admin: admin));
       await tester.pumpAndSettle();
-      expect(find.text('관리자 홈'), admin ? findsOneWidget : findsNothing);
+      expect(find.text('관리자 홈'), findsNothing);
       expect(tester.getTopLeft(find.text('로그아웃')).dy,
           greaterThan(tester.getTopLeft(find.text('계정 삭제 안내')).dy));
       expect(tester.getTopLeft(find.text('회원탈퇴')).dy,

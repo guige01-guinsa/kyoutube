@@ -137,12 +137,12 @@ class AppRouter {
               ),
             ),
 
-              GoRoute(
-                path: '/simple/import',
-                builder: (_, state) => SimpleYoutubeImportPage(
-                  rawUrl: state.uri.queryParameters['url'] ?? '',
-                ),
+            GoRoute(
+              path: '/simple/import',
+              builder: (_, state) => SimpleYoutubeImportPage(
+                rawUrl: state.uri.queryParameters['url'] ?? '',
               ),
+            ),
 
             // YouTube recipe search.
             GoRoute(
@@ -247,7 +247,8 @@ class AppRouter {
             ),
             GoRoute(
               path: AppRoutes.kitchen,
-              redirect: (_, state) => state.uri.replace(path: '/shopping').toString(),
+              redirect: (_, state) =>
+                  state.uri.replace(path: '/shopping').toString(),
             ),
             GoRoute(
               path: AppRoutes.shoppingReview,

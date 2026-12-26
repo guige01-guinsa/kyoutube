@@ -41,9 +41,7 @@ class AppTheme {
       outline: const Color(0xFF9A8994),
       outlineVariant: ScoutStyle.line,
     );
-    final base = ThemeData(
-        useMaterial3: true,
-        colorScheme: scheme);
+    final base = ThemeData(useMaterial3: true, colorScheme: scheme);
     final text = base.textTheme
         .apply(bodyColor: ScoutStyle.ink, displayColor: ScoutStyle.ink);
     final shape =

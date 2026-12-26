@@ -1,51 +1,200 @@
-name: Lite dependency check
+name: Internal Track Release Guard
+
 on:
   push:
-    branches: ['meta/lite-scout-20261226']
-    paths: ['.github/workflows/internal-track-release-guard.yml', 'pubspec.yaml']
-permissions:
-  contents: read
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      localVerification:
+        description: "Allow debug-signing override (must remain false in CI)"
+        type: boolean
+        required: false
+        default: false
+      skipPublicRecipeSyncSmoke:
+        description: "Skip public_recipe_sync x-worker-secret smoke check"
+        type: boolean
+        required: false
+        default: false
+      publicRecipeSyncSmokeSize:
+        description: "public_recipe_sync smoke size (1-200)"
+        type: number
+        required: false
+        default: 1
+      runnerLabel:
+        description: "Runner label for release guard experiment"
+        type: choice
+        required: false
+        default: windows-latest
+        options:
+          - windows-latest
+          - ubuntu-latest
+      simplePreview:
+        description: "Build the simplified Recipe Scout user interface"
+        type: boolean
+        required: false
+        default: false
+      buildNumber:
+        description: "Confirmed unused Google Play version code (required for simplePreview)"
+        type: number
+        required: false
+        default: 0
+      flutterVersion:
+        description: "Pinned Flutter SDK version"
+        type: string
+        required: false
+        default: "3.44.8"
+
 jobs:
-  dependencies:
-    runs-on: ubuntu-latest
-    timeout-minutes: 12
+  release_guard:
+    if: ${{ github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[build-aab]') }}
+    runs-on: ${{ inputs.runnerLabel || 'windows-latest' }}
+    env:
+      SUPABASE_URL_PRODUCTION: ${{ secrets.SUPABASE_URL_PRODUCTION }}
+      SUPABASE_ANON_KEY_PRODUCTION: ${{ secrets.SUPABASE_ANON_KEY_PRODUCTION }}
+      PUBLIC_RECIPE_SYNC_FUNCTION_URL: ${{ secrets.PUBLIC_RECIPE_SYNC_FUNCTION_URL }}
+      PUBLIC_RECIPE_SYNC_WORKER_SECRET: ${{ secrets.PUBLIC_RECIPE_SYNC_WORKER_SECRET }}
+      ANDROID_KEY_PROPERTIES: ${{ secrets.ANDROID_KEY_PROPERTIES }}
+      ANDROID_UPLOAD_KEYSTORE_BASE64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
+      ANDROID_GOOGLE_SERVICES_JSON: ${{ secrets.ANDROID_GOOGLE_SERVICES_JSON }}
+
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Setup Java
+        uses: actions/setup-java@v5
         with:
-          persist-credentials: false
-      - uses: subosito/flutter-action@v2
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        timeout-minutes: 15
         with:
-          flutter-version: '3.44.8'
+          flutter-version: ${{ inputs.flutterVersion || '3.44.8' }}
           cache: true
-      - run: flutter pub get
-      - run: dart format lib/app.dart lib/core/auth/auth_return.dart lib/core/firebase/firebase_messaging_service.dart lib/core/router/app_router.dart lib/core/theme/app_theme.dart lib/core/widgets/scout_navigation_bar.dart lib/features/auth/presentation/account_page.dart lib/features/auth/presentation/login_page.dart lib/features/kitchen/presentation/kitchen_page.dart lib/features/kitchen/presentation/shopping_account_guard.dart lib/features/kitchen/presentation/shopping_review_page.dart lib/features/membership/presentation/membership_page.dart lib/features/recipes/presentation/creator_recipe_detail_page.dart lib/features/recipes/presentation/my_recipes_page.dart lib/features/recipes/presentation/subscriber_recipe_detail_page.dart lib/features/recipes/presentation/youtube_recipe_enrichment_page.dart lib/features/workspace/presentation/workspace_frame.dart test/core/auth/auth_return_test.dart test/core/auth/oauth_release_contract_test.dart test/features/kitchen/presentation/shopping_review_page_test.dart test/lite_scout_test.dart
-      - uses: actions/upload-artifact@v4
-        if: always()
+
+      - name: Guardrail A - Block LocalVerification in CI
+        shell: pwsh
+        run: |
+          if ("${{ inputs.localVerification }}" -eq "true") {
+            throw "CI pipeline guard: localVerification must be false."
+          }
+
+      - name: Guardrail A2 - Allow only main branch dispatch
+        shell: pwsh
+        run: |
+          if ("${{ github.ref_name }}" -ne "main") {
+            throw "CI pipeline guard: run this workflow from main only. Current ref: ${{ github.ref_name }}"
+          }
+
+      - name: Guardrail B - Validate required secrets
+        shell: pwsh
+        run: |
+          $required = @(
+            "SUPABASE_URL_PRODUCTION",
+            "SUPABASE_ANON_KEY_PRODUCTION",
+            "PUBLIC_RECIPE_SYNC_FUNCTION_URL",
+            "PUBLIC_RECIPE_SYNC_WORKER_SECRET",
+            "ANDROID_KEY_PROPERTIES",
+            "ANDROID_UPLOAD_KEYSTORE_BASE64",
+            "ANDROID_GOOGLE_SERVICES_JSON"
+          )
+
+          foreach ($name in $required) {
+            $value = [Environment]::GetEnvironmentVariable($name)
+            if ([string]::IsNullOrWhiteSpace($value)) {
+              throw "CI pipeline guard: required secret '$name' is missing."
+            }
+          }
+
+      - name: Prepare signing and firebase files
+        shell: pwsh
+        run: |
+          Set-Content -Path android/key.properties -Value $env:ANDROID_KEY_PROPERTIES -NoNewline
+          Set-Content -Path android/app/google-services.json -Value $env:ANDROID_GOOGLE_SERVICES_JSON -NoNewline
+
+          $keystoreBytes = [System.Convert]::FromBase64String($env:ANDROID_UPLOAD_KEYSTORE_BASE64)
+          $storeFileLine = $env:ANDROID_KEY_PROPERTIES -split "`r?`n" |
+            Where-Object { $_ -match '^\s*storeFile\s*=' } |
+            Select-Object -First 1
+
+          if ([string]::IsNullOrWhiteSpace($storeFileLine)) {
+            throw "CI pipeline guard: ANDROID_KEY_PROPERTIES is missing storeFile."
+          }
+
+          $storeFileValue = ($storeFileLine -split "=", 2)[1].Trim()
+          if ([System.IO.Path]::IsPathRooted($storeFileValue)) {
+            throw "CI pipeline guard: storeFile must be relative to android/app."
+          }
+
+          $androidRoot = [System.IO.Path]::GetFullPath("android")
+          $keystoreOutputPath = [System.IO.Path]::GetFullPath(
+            (Join-Path "android/app" $storeFileValue)
+          )
+
+          if (-not $keystoreOutputPath.StartsWith(
+            $androidRoot + [System.IO.Path]::DirectorySeparatorChar,
+            [System.StringComparison]::OrdinalIgnoreCase
+          )) {
+            throw "CI pipeline guard: storeFile must resolve inside android/."
+          }
+
+          New-Item `
+            -ItemType Directory `
+            -Path (Split-Path $keystoreOutputPath -Parent) `
+            -Force | Out-Null
+
+          [System.IO.File]::WriteAllBytes(
+            $keystoreOutputPath,
+            $keystoreBytes
+          )
+
+      - name: Configure Gradle for Windows runner
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: Add-Content -Path android/gradle.properties -Value "`nkotlin.incremental=false"
+
+      - name: Run release guard validation script
+        shell: pwsh
+        run: |
+          $flutterPath = (Get-Command flutter).Source
+          $args = @(
+            "-File", "tools/release/run-internal-track-validation.ps1",
+            "-FlutterPath", $flutterPath,
+            "-SupabaseUrlProduction", $env:SUPABASE_URL_PRODUCTION,
+            "-SupabaseAnonKeyProduction", $env:SUPABASE_ANON_KEY_PRODUCTION,
+            "-PublicRecipeSyncFunctionUrl", $env:PUBLIC_RECIPE_SYNC_FUNCTION_URL,
+            "-PublicRecipeSyncWorkerSecret", $env:PUBLIC_RECIPE_SYNC_WORKER_SECRET,
+            "-PublicRecipeSyncSmokeSize", "${{ inputs.publicRecipeSyncSmokeSize || 1 }}"
+          )
+
+          if ("${{ inputs.simplePreview }}" -eq "true") {
+            $number = [long]"${{ inputs.buildNumber || 0 }}"
+            if ($number -lt 1 -or $number -gt 2100000000) {
+              throw "A confirmed unused Google Play version code is required for the simple preview release."
+            }
+            $args += @("-EnableSimplePreview", "-BuildNumber", "$number")
+          }
+
+          if ($IsWindows) {
+            $args = @("-ExecutionPolicy", "Bypass") + $args
+          }
+
+          if ("${{ inputs.skipPublicRecipeSyncSmoke }}" -eq "true") {
+            $args += "-SkipPublicRecipeSyncSmoke"
+          }
+
+          if ("${{ inputs.localVerification }}" -eq "true") {
+            $args += "-LocalVerification"
+          }
+
+          $pwshPath = (Get-Command pwsh).Source
+          & $pwshPath @args
+
+      - name: Upload AAB artifact
+        uses: actions/upload-artifact@v4
         with:
-          name: lite-dependencies
-          retention-days: 1
-          path: |
-            pubspec.lock
-            lib/app.dart
-            lib/core/auth/auth_return.dart
-            lib/core/firebase/firebase_messaging_service.dart
-            lib/core/router/app_router.dart
-            lib/core/theme/app_theme.dart
-            lib/core/widgets/scout_navigation_bar.dart
-            lib/features/auth/presentation/account_page.dart
-            lib/features/auth/presentation/login_page.dart
-            lib/features/kitchen/presentation/kitchen_page.dart
-            lib/features/kitchen/presentation/shopping_account_guard.dart
-            lib/features/kitchen/presentation/shopping_review_page.dart
-            lib/features/membership/presentation/membership_page.dart
-            lib/features/recipes/presentation/creator_recipe_detail_page.dart
-            lib/features/recipes/presentation/my_recipes_page.dart
-            lib/features/recipes/presentation/subscriber_recipe_detail_page.dart
-            lib/features/recipes/presentation/youtube_recipe_enrichment_page.dart
-            lib/features/workspace/presentation/workspace_frame.dart
-            test/core/auth/auth_return_test.dart
-            test/core/auth/oauth_release_contract_test.dart
-            test/features/kitchen/presentation/shopping_review_page_test.dart
-            test/lite_scout_test.dart
-      - run: flutter test --reporter expanded
-        if: always()
+          name: app-release-aab
+          path: build/app/outputs/bundle/release/app-release.aab
