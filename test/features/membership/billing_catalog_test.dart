@@ -34,11 +34,11 @@ MembershipProducts fixtureProducts(
                           billingCycleCount: 0,
                           billingPeriod: period == 'annual' ? 'P1Y' : 'P1M',
                           formattedPrice: product == 'recipe_scout_plus'
-                              ? (period == 'annual' ? '₩99,000' : '₩9,900')
-                              : (period == 'annual' ? '₩189,000' : '₩19,000'),
+                              ? (period == 'annual' ? '₩29,000' : '₩2,900')
+                              : (period == 'annual' ? '₩49,000' : '₩4,900'),
                           priceAmountMicros: (product == 'recipe_scout_plus'
-                                  ? (period == 'annual' ? 99000 : 9900)
-                                  : (period == 'annual' ? 189000 : 19000)) *
+                                  ? (period == 'annual' ? 29000 : 2900)
+                                  : (period == 'annual' ? 49000 : 4900)) *
                               1000000,
                           priceCurrencyCode: 'KRW',
                           recurrenceMode: RecurrenceMode.infiniteRecurring)
@@ -49,10 +49,10 @@ MembershipProducts fixtureProducts(
 void main() {
   test('base-plan matching never buys first arbitrary annual offer', () {
     final products = fixtureProducts();
-    expect(products.forPlan('plus_monthly')?.price, '₩9,900');
-    expect(products.forPlan('plus_annual')?.price, '₩99,000');
-    expect(products.forPlan('business_monthly')?.price, '₩19,000');
-    expect(products.forPlan('business_annual')?.price, '₩189,000');
+    expect(products.forPlan('plus_monthly')?.price, '₩2,900');
+    expect(products.forPlan('plus_annual')?.price, '₩29,000');
+    expect(products.forPlan('business_monthly')?.price, '₩4,900');
+    expect(products.forPlan('business_annual')?.price, '₩49,000');
   });
   test('Lite Pro preserves monthly and annual checkout identities', () {
     final products = fixtureProducts();

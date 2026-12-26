@@ -23,15 +23,18 @@ end;$$;
 reset role;
 do $$
 begin
- if (select price_krw from public.membership_plans where code='plus_monthly')<>9900
-    or (select price_krw from public.membership_plans where code='plus_annual')<>99000
-    or (select price_krw from public.membership_plans where code='business_monthly')<>19000
-    or (select price_krw from public.membership_plans where code='business_annual')<>189000
-    or (select proposed_price_krw from public.membership_offer_drafts where code='plus_monthly')<>9900
-    or (select proposed_price_krw from public.membership_offer_drafts where code='plus_annual')<>99000
-    or (select proposed_price_krw from public.membership_offer_drafts where code='business_monthly')<>19000
-    or (select proposed_price_krw from public.membership_offer_drafts where code='business_annual')<>189000
- then raise exception 'CONFIRMED_PRICE_POLICY_NOT_APPLIED'; end if;
+ if (select count(*)
+       from (values
+         ('plus_monthly',     '레시피 플러스',  2900),
+         ('plus_annual',      '레시피 플러스', 29000),
+         ('business_monthly', '레시피 프로',    4900),
+         ('business_annual',  '레시피 프로',   49000)
+       ) as expected(code, title, krw)
+       join public.membership_plans p on p.code = expected.code
+       join public.membership_offer_drafts d on d.code = p.code
+      where p.display_name = expected.title and p.price_krw = expected.krw
+        and d.proposed_price_krw = expected.krw) <> 4
+ then raise exception 'LITE_KR_SUBSCRIPTION_CATALOG_MISMATCH'; end if;
 end;
 $$;
 insert into public.member_entitlements(user_id,plan_code,status,source,started_at,valid_until)

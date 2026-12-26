@@ -76,6 +76,8 @@ void main() {
       await tester.scrollUntilVisible(annual, 250,
           scrollable: find.byType(Scrollable).first);
       await tester.pumpAndSettle();
+      expect(find.text('₩2,900'), findsOneWidget);
+      expect(find.text('₩4,900'), findsOneWidget);
       await tester.tap(annual);
       await tester.pumpAndSettle();
       expect(
@@ -85,8 +87,8 @@ void main() {
           {true});
       expect(find.text(en ? 'Recipe Pro' : '레시피 프로'), findsWidgets);
       expect(find.text(en ? 'Chef Business' : '셰프 비즈니스'), findsNothing);
-      expect(find.text('₩99,000'), findsOneWidget);
-      expect(find.text('₩189,000'), findsOneWidget);
+      expect(find.text('₩29,000'), findsOneWidget);
+      expect(find.text('₩49,000'), findsOneWidget);
       final out = Platform.environment['BILLING_PREVIEW_DIR'];
       if (out != null) {
         await tester.runAsync(() async {
