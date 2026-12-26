@@ -9,8 +9,6 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/auth/oauth_redirect.dart';
 
 import '../application/auth_providers.dart';
-import '../../workspace/domain/workspace_profile.dart';
-import '../../workspace/presentation/workspace_menu.dart';
 import '../application/password_policy.dart';
 import 'widgets/password_strength_panel.dart';
 
@@ -29,7 +27,6 @@ class _LoginPageState extends ConsumerState<LoginPage> {
   final _formKey = GlobalKey<FormState>();
 
   bool _isSignUp = false;
-  WorkspaceMode? _signupPurpose;
   bool _isSubmitting = false;
   bool _isPasswordVisible = false;
   bool _isConfirmPasswordVisible = false;
@@ -277,10 +274,6 @@ class _LoginPageState extends ConsumerState<LoginPage> {
           email: email,
           password: password,
           emailRedirectTo: oauthRedirectUri,
-          data: {
-            WorkspaceProfile.metadataKey: WorkspaceProfile(
-                active: _signupPurpose!, enabled: {_signupPurpose!}).toJson()
-          },
         );
 
         if (!mounted) {
@@ -393,30 +386,6 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                                   ],
                                 ),
                               ),
-                            ),
-                            const SizedBox(height: 16),
-                          ],
-                          if (_isSignUp) ...[
-                            DropdownButtonFormField<WorkspaceMode>(
-                              key: const Key('signup-purpose'),
-                              initialValue: _signupPurpose,
-                              isExpanded: true,
-                              decoration: InputDecoration(
-                                  labelText: workspaceText(context, '이용 목적',
-                                      'How will you use Recipe Scout?')),
-                              items: WorkspaceMode.values
-                                  .map((mode) => DropdownMenuItem(
-                                      value: mode,
-                                      child: Text(modeTitle(context, mode))))
-                                  .toList(),
-                              onChanged: _isSubmitting
-                                  ? null
-                                  : (value) =>
-                                      setState(() => _signupPurpose = value),
-                              validator: (value) => value == null
-                                  ? workspaceText(context, '이용 목적을 선택해 주세요.',
-                                      'Choose your purpose.')
-                                  : null,
                             ),
                             const SizedBox(height: 16),
                           ],

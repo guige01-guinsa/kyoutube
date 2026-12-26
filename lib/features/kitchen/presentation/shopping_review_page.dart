@@ -1,7 +1,6 @@
 import '../../../core/auth/auth_return.dart';
 import '../../auth/application/auth_providers.dart';
 import 'package:k_youtube/core/widgets/scout_page.dart';
-import '../../guide/presentation/guide_help_button.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -410,10 +409,7 @@ class _ShoppingReviewPageState extends ConsumerState<ShoppingReviewPage> {
 
       context.go(Uri(
         path: '/shopping',
-        queryParameters: <String, String>{
-          'stage': 'prepare',
-          'list': result.listId,
-        },
+        queryParameters: {'list': result.listId},
       ).toString());
     } catch (err) {
       if (!mounted) {
@@ -548,7 +544,6 @@ class _ShoppingReviewPageState extends ConsumerState<ShoppingReviewPage> {
                 Expanded(
                     child: LocalizedText(recipe.title,
                         style: Theme.of(context).textTheme.headlineSmall)),
-                GuideHelpButton(lesson: 'buy-quantity', enabled: !_submitting),
               ]),
               const SizedBox(height: 8),
               const LocalizedText('필요한 재료만 골라 담으세요. 이미 있는 재료는 선택을 해제할 수 있어요.'),

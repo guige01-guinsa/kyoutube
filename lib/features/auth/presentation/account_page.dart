@@ -1,5 +1,3 @@
-import '../../../core/config/simple_mode.dart';
-import '../../marketing/application/marketing_providers.dart';
 import 'package:flutter/material.dart';
 import 'package:k_youtube/core/localization/localized_text.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,7 +8,6 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../core/firebase/firebase_messaging_service.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/widgets/scout_page.dart';
-import '../../membership/application/membership_providers.dart';
 
 import '../application/account_service.dart';
 import '../application/auth_providers.dart';
@@ -182,7 +179,6 @@ class _AccountPageState extends ConsumerState<AccountPage> {
   @override
   Widget build(BuildContext context) {
     final user = ref.watch(authUserProvider).valueOrNull;
-    final membership = ref.watch(membershipInfoProvider).valueOrNull;
 
     if (user == null) {
       return Scaffold(
@@ -230,8 +226,8 @@ class _AccountPageState extends ConsumerState<AccountPage> {
               ScoutPageHeading(
                 title: isEnglish ? 'Your account, your way' : '나에게 맞는 계정 설정',
                 subtitle: isEnglish
-                    ? 'Manage your workspace, security and service preferences.'
-                    : '작업공간과 보안, 서비스 이용 설정을 한곳에서 관리하세요.',
+                    ? 'Manage your security and service preferences.'
+                    : '보안과 서비스 이용 설정을 관리하세요.',
                 icon: Icons.manage_accounts_outlined,
               ),
               const SizedBox(height: 16),
@@ -256,30 +252,7 @@ class _AccountPageState extends ConsumerState<AccountPage> {
               ),
               const SizedBox(height: 28),
               _settingsGroup(
-                  isEnglish ? 'Workspace & security' : '이용 설정과 보안', <Widget>[
-                if (SimpleMode.enabled)
-                  ListTile(
-                    leading: const Icon(Icons.more_horiz),
-                    title: const LocalizedText('더보기'),
-                    subtitle: const LocalizedText('전문·공급업체 기능 설정'),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: _isProcessing
-                        ? null
-                        : () => context.push('/workspace-menu'),
-                  ),
-                if (!SimpleMode.enabled)
-                ListTile(
-                  leading: const Icon(Icons.tune),
-                  title:
-                      LocalizedText(isEnglish ? 'Manage purposes' : '이용 목적 관리'),
-                  subtitle: LocalizedText(isEnglish
-                      ? 'Choose your home and menus'
-                      : '첫 화면과 메뉴를 나에게 맞게 선택해요'),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: _isProcessing
-                      ? null
-                      : () => context.push('/workspace-settings'),
-                ),
+                  isEnglish ? 'Account & security' : '이용 설정과 보안', <Widget>[
                 ListTile(
                   leading: const Icon(Icons.security),
                   title: LocalizedText(
@@ -297,17 +270,6 @@ class _AccountPageState extends ConsumerState<AccountPage> {
                       ? null
                       : () => context.push(AppRoutes.membership),
                 ),
-                if (!SimpleMode.enabled &&
-                    ref.watch(marketingAdminProvider).valueOrNull == true)
-                  ListTile(
-                    leading: const Icon(Icons.campaign_outlined),
-                    title: const LocalizedText('마케팅 자동화'),
-                    subtitle: const LocalizedText('홍보 초안 검토 및 예약 게시'),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: _isProcessing
-                        ? null
-                        : () => context.push(AppRoutes.marketing),
-                  ),
                 ListTile(
                   leading: const Icon(Icons.notifications_active_outlined),
                   title: const LocalizedText('알림 설정'),
@@ -316,33 +278,9 @@ class _AccountPageState extends ConsumerState<AccountPage> {
                   onTap: _isProcessing ? null : _requestNotificationPermission,
                 ),
               ]),
-              if (membership?.isAdmin ?? false) ...<Widget>[
-                const SizedBox(height: 24),
-                _settingsGroup(
-                    isEnglish ? 'Service administration' : '서비스 운영', <Widget>[
-                  ListTile(
-                    leading: const Icon(Icons.admin_panel_settings_outlined),
-                    title: const LocalizedText('관리자 홈'),
-                    subtitle: const LocalizedText('회원·제휴 상품·서비스 운영을 관리합니다.'),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: _isProcessing
-                        ? null
-                        : () => context.push(AppRoutes.membershipAdmin),
-                  ),
-                ]),
-              ],
               const SizedBox(height: 24),
               _settingsGroup(
                   isEnglish ? 'Help & information' : '도움말과 이용 안내', <Widget>[
-                ListTile(
-                  leading: const Icon(Icons.auto_stories_outlined),
-                  title: const LocalizedText('레시피 스카우트 사용법'),
-                  subtitle: const LocalizedText('영상에서 내 레시피와 장보기까지 둘러봅니다.'),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: _isProcessing
-                      ? null
-                      : () => context.push(AppRoutes.guide),
-                ),
                 ListTile(
                   leading: const Icon(Icons.privacy_tip_outlined),
                   title: const LocalizedText('개인정보 처리방침'),

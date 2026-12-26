@@ -1,4 +1,3 @@
-import 'package:k_youtube/features/guide/presentation/guide_help_button.dart';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -179,7 +178,6 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('[확인 필요] 밥'), findsNothing);
       expect(find.text('밥 120g'), findsOneWidget);
-      expect(find.byType(GuideHelpButton), findsOneWidget);
       expect(find.text('당근 ½ 개 (채 썸)'), findsOneWidget);
       expect(find.text('구매 수량·단위 미입력 · 나중에 입력 가능'), findsNWidgets(5));
       // Buying ten eggs must not rewrite the recipe's one-egg cooking amount.

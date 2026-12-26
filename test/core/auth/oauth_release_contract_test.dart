@@ -71,14 +71,14 @@ void main() {
 
   test('release features cannot be removed by optional build flags', () {
     final home = File(
-      'lib/features/home/presentation/home_page.dart',
+      'lib/features/home/presentation/simple_home_page.dart',
     ).readAsStringSync();
     final releaseScript = File(
       'tools/release/run-internal-track-validation.ps1',
     ).readAsStringSync();
 
-    expect(home, contains("Key('video-recipe-entry')"));
-    expect(home, contains("context.push(AppRoutes.youtube)"));
+    expect(home, contains("Key('simple-recipe-submit')"));
+    expect(home, contains("context.push(destination.toString())"));
     expect(home, isNot(contains('youtubeSearchEnabled')));
     expect(releaseScript, isNot(contains('DisableYoutubeSearch')));
     expect(releaseScript, isNot(contains('EnableYoutubeSearch')));

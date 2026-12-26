@@ -3,7 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:k_youtube/core/auth/auth_return.dart';
 
 void main() {
-  test('only internal business paths can resume authentication', () {
+  test('only supported internal paths can resume authentication', () {
     for (final bad in [
       'https://evil.example',
       '//evil.example',
@@ -14,11 +14,13 @@ void main() {
       '/shopping/%5cfoo',
       '/shopping#external',
       '/shopping\n',
+      '/business-workspaces/shop/receiving/request?line=2',
+      '/membership/admin',
       '/unknown'
     ]) {
       expect(safeAuthReturn(bad), isNull, reason: bad);
     }
-    const path = '/business-workspaces/shop/receiving/request?line=2';
+    const path = '/shopping?list=123';
     expect(safeAuthReturn(path), path);
     final uri = Uri.parse(loginFor(path, resume: true, account: 'owner'));
     expect(uri.path, '/login');

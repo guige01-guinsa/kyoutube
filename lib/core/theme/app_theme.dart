@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 abstract final class ScoutStyle {
@@ -44,8 +43,7 @@ class AppTheme {
     );
     final base = ThemeData(
         useMaterial3: true,
-        colorScheme: scheme,
-        fontFamily: kIsWeb ? 'RecipeScoutKR' : null);
+        colorScheme: scheme);
     final text = base.textTheme
         .apply(bodyColor: ScoutStyle.ink, displayColor: ScoutStyle.ink);
     final shape =

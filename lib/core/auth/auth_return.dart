@@ -20,39 +20,13 @@ String? safeAuthReturn(String? value) {
       ['/login', '/account/mfa', '/reset-password'].contains(uri.path)) {
     return null;
   }
+  if (uri.path == '/simple/import') return uri.toString();
   const roots = [
-    'workspace',
-    'search',
-    'chef',
-    'chef-sales',
-    'classics',
-    'guide',
-    'business-workspaces',
-    'business-samples',
-    'membership',
-    'shopping',
-    'shopping-review',
-    'shopping-assistant',
-    'shopping-preparation',
-    'shopping-stores',
-    'kitchen',
-    'account',
-    'my-recipes',
-    'recipes',
-    'creator',
-    'subscriber',
-    'ingredient-search',
-    'ingredient-search-results',
-    'recommended-search',
-    'youtube',
-    'suppliers',
-    'supplier-directory',
-    'supplier-business',
-    'procurement-plan',
-    'supplier-plan',
-    'supplier-requests',
-    'supplier-request-ledger'
+    'workspace', 'search', 'membership', 'shopping', 'shopping-review',
+    'kitchen', 'account', 'my-recipes', 'recipes', 'creator',
+    'ingredient-search', 'youtube',
   ];
+  if (uri.path.startsWith('/membership/')) return null;
   return roots.contains(uri.pathSegments.firstOrNull) ? uri.toString() : null;
 }
 

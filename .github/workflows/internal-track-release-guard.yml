@@ -1,25 +1,51 @@
-name: Lite source inventory
+name: Lite dependency check
 on:
   push:
     branches: ['meta/lite-scout-20261226']
+    paths: ['.github/workflows/internal-track-release-guard.yml', 'pubspec.yaml']
 permissions:
   contents: read
 jobs:
-  inventory:
+  dependencies:
     runs-on: ubuntu-latest
+    timeout-minutes: 12
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - uses: actions/upload-artifact@v4
+      - uses: subosito/flutter-action@v2
         with:
-          name: public-dart-inventory
+          flutter-version: '3.44.8'
+          cache: true
+      - run: flutter pub get
+      - run: dart format lib/app.dart lib/core/auth/auth_return.dart lib/core/firebase/firebase_messaging_service.dart lib/core/router/app_router.dart lib/core/theme/app_theme.dart lib/core/widgets/scout_navigation_bar.dart lib/features/auth/presentation/account_page.dart lib/features/auth/presentation/login_page.dart lib/features/kitchen/presentation/kitchen_page.dart lib/features/kitchen/presentation/shopping_account_guard.dart lib/features/kitchen/presentation/shopping_review_page.dart lib/features/membership/presentation/membership_page.dart lib/features/recipes/presentation/creator_recipe_detail_page.dart lib/features/recipes/presentation/my_recipes_page.dart lib/features/recipes/presentation/subscriber_recipe_detail_page.dart lib/features/recipes/presentation/youtube_recipe_enrichment_page.dart lib/features/workspace/presentation/workspace_frame.dart test/core/auth/auth_return_test.dart test/core/auth/oauth_release_contract_test.dart test/features/kitchen/presentation/shopping_review_page_test.dart test/lite_scout_test.dart
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lite-dependencies
           retention-days: 1
           path: |
-            lib/**/*.dart
-            test/**/*.dart
-            pubspec.yaml
             pubspec.lock
-            analysis_options.yaml
-            packages/youtube_recipe_search/pubspec.yaml
-            packages/youtube_recipe_search/lib/**/*.dart
+            lib/app.dart
+            lib/core/auth/auth_return.dart
+            lib/core/firebase/firebase_messaging_service.dart
+            lib/core/router/app_router.dart
+            lib/core/theme/app_theme.dart
+            lib/core/widgets/scout_navigation_bar.dart
+            lib/features/auth/presentation/account_page.dart
+            lib/features/auth/presentation/login_page.dart
+            lib/features/kitchen/presentation/kitchen_page.dart
+            lib/features/kitchen/presentation/shopping_account_guard.dart
+            lib/features/kitchen/presentation/shopping_review_page.dart
+            lib/features/membership/presentation/membership_page.dart
+            lib/features/recipes/presentation/creator_recipe_detail_page.dart
+            lib/features/recipes/presentation/my_recipes_page.dart
+            lib/features/recipes/presentation/subscriber_recipe_detail_page.dart
+            lib/features/recipes/presentation/youtube_recipe_enrichment_page.dart
+            lib/features/workspace/presentation/workspace_frame.dart
+            test/core/auth/auth_return_test.dart
+            test/core/auth/oauth_release_contract_test.dart
+            test/features/kitchen/presentation/shopping_review_page_test.dart
+            test/lite_scout_test.dart
+      - run: flutter test --reporter expanded
+        if: always()

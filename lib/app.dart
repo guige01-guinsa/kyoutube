@@ -22,7 +22,6 @@ import 'core/theme/app_theme.dart';
 import 'core/localization/app_localizations.dart';
 import 'core/ops/ops_monitor_service.dart';
 import 'core/ops/ops_telemetry.dart';
-import 'features/operations/data/ops_push_service.dart';
 
 class KYoutubeBootstrapApp extends StatefulWidget {
   const KYoutubeBootstrapApp({super.key});
@@ -69,7 +68,6 @@ class _KYoutubeBootstrapAppState extends State<KYoutubeBootstrapApp> {
         await OpsMonitorService.markPhase('FCM 초기화');
         await FirebaseMessagingService.initialize()
             .timeout(const Duration(seconds: 8));
-        OpsPushService.start();
       } catch (error, stackTrace) {
         OpsMonitorService.recordError(
           error,
@@ -183,33 +181,11 @@ class _KYoutubeAppState extends State<KYoutubeApp> {
         exitApp: () => SystemNavigator.pop());
   }
 
-  void _showOperationsAlert() {
-    final english =
-        WidgetsBinding.instance.platformDispatcher.locale.languageCode != 'ko';
-    _messenger.currentState?.showSnackBar(SnackBar(
-        content: Text(
-            english ? 'An operational status changed.' : '운영 상태가 변경되었습니다.'),
-        action: SnackBarAction(
-            label: english ? 'View' : '확인',
-            onPressed: () => AppRouter.router.go(AppRoutes.operationsInbox))));
-  }
-
-  void _openOperationsAlert() {
-    if (!OpsPushService.openRequested.value) return;
-    OpsPushService.openRequested.value = false;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) AppRouter.router.go(AppRoutes.operationsInbox);
-    });
-  }
-
   @override
   void initState() {
     super.initState();
 
     // 실제 앱에서는 Supabase 초기화 이후 실행됩니다.
-    OpsPushService.openRequested.addListener(_openOperationsAlert);
-    OpsPushService.received.addListener(_showOperationsAlert);
-    _openOperationsAlert();
     // Widget Test에서는 Supabase가 초기화되지 않을 수 있으므로 안전하게 무시합니다.
     try {
       _authSubscription =
@@ -256,8 +232,6 @@ class _KYoutubeAppState extends State<KYoutubeApp> {
   @override
   void dispose() {
     _authSubscription?.cancel();
-    OpsPushService.openRequested.removeListener(_openOperationsAlert);
-    OpsPushService.received.removeListener(_showOperationsAlert);
     super.dispose();
   }
 

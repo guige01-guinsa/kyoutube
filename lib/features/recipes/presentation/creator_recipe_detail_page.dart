@@ -5,7 +5,6 @@ import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../core/widgets/centered_state_view.dart';
 import 'widgets/unified_recipe_detail_layout.dart';
-import 'widgets/recipe_work_actions.dart';
 import '../../cooking/presentation/cooking_completion_feedback_card.dart';
 import '../application/recipe_providers.dart';
 import '../application/unified_recipe_providers.dart';
@@ -217,10 +216,11 @@ class CreatorRecipeDetailPage extends ConsumerWidget {
           primaryActions: <Widget>[
             SizedBox(
               width: double.infinity,
-              child: RecipeWorkActions(
-                onChef: () => context.push(
-                    Uri(pathSegments: ['', 'chef', recipe.id]).toString()),
-                onShopping: () => _goShoppingReview(context, recipe),
+              child: FilledButton.icon(
+                key: const Key('recipe-shopping-action'),
+                onPressed: () => _goShoppingReview(context, recipe),
+                icon: const Icon(Icons.shopping_cart_outlined),
+                label: const LocalizedText('장보기 준비'),
               ),
             ),
             if ((recipe.youtubeUrl ?? '').trim().isNotEmpty)
@@ -240,9 +240,7 @@ class CreatorRecipeDetailPage extends ConsumerWidget {
                     ref.invalidate(creatorRecipesProvider);
                     ref.invalidate(myUnifiedRecipesProvider);
 
-                    context.go(
-                      '/creator/',
-                    );
+                    context.go('/creator/${Uri.encodeComponent(createdRecipeId)}');
                   }
                 },
                 icon: const Icon(Icons.auto_awesome),

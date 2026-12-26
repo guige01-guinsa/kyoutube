@@ -1,18 +1,12 @@
 import '../../../core/format/user_number.dart';
 import '../../../core/auth/auth_return.dart';
-import '../../workspace/application/workspace_profile_controller.dart';
-import '../../workspace/application/workspace_navigation.dart';
-import '../../workspace/domain/workspace_profile.dart';
 import 'package:flutter/material.dart';
 import 'package:k_youtube/core/localization/localized_text.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/app_theme.dart';
-import '../../../core/router/app_router.dart';
-import '../../shopping/presentation/shopping_workspace_links.dart';
-import '../../shopping/presentation/shopping_assistant_dialogs.dart'
-    show shopText, ShoppingAccountGuard;
+import 'shopping_account_guard.dart';
 import '../../../core/widgets/scout_navigation_bar.dart';
 import '../../../core/widgets/centered_state_view.dart';
 import '../../auth/application/auth_providers.dart';
@@ -60,16 +54,10 @@ class KitchenPage extends ConsumerStatefulWidget {
   const KitchenPage(
       {super.key,
       this.initialTab = 'shopping',
-      this.embedded = false,
-      this.toolsOnly = false,
-      this.listId,
-      this.onCompleted});
+      this.listId});
 
   final String initialTab;
-  final bool embedded;
-  final bool toolsOnly;
   final String? listId;
-  final VoidCallback? onCompleted;
 
   @override
   ConsumerState<KitchenPage> createState() => _KitchenPageState();
@@ -774,11 +762,7 @@ class _KitchenPageState extends ConsumerState<KitchenPage>
       if (!mounted) {
         return;
       }
-      if (widget.embedded) {
-        widget.onCompleted?.call();
-      } else {
-        await _showShoppingCompletionActions(list);
-      }
+      await _showShoppingCompletionActions(list);
     } catch (error) {
       if (!mounted) {
         return;
@@ -1137,53 +1121,6 @@ class _KitchenPageState extends ConsumerState<KitchenPage>
       );
     }
 
-    if (widget.toolsOnly) {
-      return WorkspaceEditGuard(
-          dirty: false,
-          busy: _cleanupProcessing,
-          confirmLeave: () async => false,
-          child: PopScope(
-              canPop: !_cleanupProcessing,
-              child: Scaffold(
-                  appBar: AppBar(title: const LocalizedText('주방 정리')),
-                  body: ListView(padding: const EdgeInsets.all(20), children: [
-                    const LocalizedText(
-                        '정리할 항목을 선택하세요. 최근 정리 3건은 각각 30분 동안 되돌릴 수 있습니다.'),
-                    const SizedBox(height: 16),
-                    FilledButton.icon(
-                        key: const Key('open-kitchen-cleanup'),
-                        onPressed: _cleanupProcessing
-                            ? null
-                            : _openKitchenCleanupDialog,
-                        icon: const Icon(Icons.cleaning_services_outlined),
-                        label: const LocalizedText('정리할 항목 선택')),
-                    const SizedBox(height: 12),
-                    OutlinedButton.icon(
-                        key: const Key('restore-kitchen-cleanup'),
-                        onPressed: _cleanupProcessing
-                            ? null
-                            : _showRecentCleanupRestores,
-                        icon: const Icon(Icons.restore),
-                        label: const LocalizedText('최근 정리 되돌리기')),
-                  ]))));
-    }
-    if (widget.embedded) {
-      return WorkspaceEditGuard(
-          dirty: false,
-          busy: _completionProcessing || _itemProcessing.isNotEmpty,
-          confirmLeave: () async => false,
-          child: widget.initialTab == 'history'
-              ? const _HistoryTab()
-              : _ShoppingTab(
-                  onChangeStatus: _changeShoppingItemStatus,
-                  onReviewAndPurchase: _reviewAndMaybePurchase,
-                  onEditReview: _editReview,
-                  onCompleteList: _completeShoppingList,
-                  processingItemIds: _itemProcessing,
-                  completionProcessing: _completionProcessing,
-                  listId: widget.listId,
-                  embedded: true));
-    }
     final summaryAsync = ref.watch(kitchenSummaryProvider);
 
     return Scaffold(
@@ -1271,9 +1208,6 @@ class _KitchenPageState extends ConsumerState<KitchenPage>
                         style: Theme.of(context).textTheme.bodySmall),
                     const SizedBox(height: 16),
                     _KitchenSummaryHeader(summaryAsync: summaryAsync),
-                    const SizedBox(height: 12),
-                    ShoppingWorkspaceLinks(
-                        enabled: !_cleanupProcessing && !_completionProcessing),
                   ]),
             )),
           ],
@@ -1281,6 +1215,7 @@ class _KitchenPageState extends ConsumerState<KitchenPage>
             controller: _tabController,
             children: <Widget>[
               _ShoppingTab(
+                listId: widget.listId,
                 onChangeStatus: _changeShoppingItemStatus,
                 onReviewAndPurchase: _reviewAndMaybePurchase,
                 onEditReview: _editReview,
@@ -1419,7 +1354,6 @@ class _ShoppingTab extends ConsumerWidget {
     required this.processingItemIds,
     required this.completionProcessing,
     this.listId,
-    this.embedded = false,
   });
 
   final Future<void> Function(
@@ -1431,7 +1365,6 @@ class _ShoppingTab extends ConsumerWidget {
   final Set<String> processingItemIds;
   final bool completionProcessing;
   final String? listId;
-  final bool embedded;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -1521,30 +1454,6 @@ class _ShoppingTab extends ConsumerWidget {
                         semanticsLabel: context.tr('장보기 처리 진행률'),
                       ),
                       const SizedBox(height: 14),
-                      if (!embedded &&
-                          pendingItems.isNotEmpty &&
-                          ref
-                                  .watch(workspaceProfileProvider)
-                                  .valueOrNull
-                                  ?.active ==
-                              WorkspaceMode.professional)
-                        FilledButton.tonalIcon(
-                            onPressed: () => context.push(Uri(
-                                path: '/supplier-plan',
-                                queryParameters: {'list': list.id}).toString()),
-                            icon: const Icon(Icons.receipt_long_outlined,
-                                size: 18),
-                            label: Text(shopText(context, '이 목록으로 구매요청',
-                                'Request these ingredients'))),
-                      if (pendingItems.isNotEmpty)
-                        TextButton.icon(
-                            onPressed: () => context.push(Uri(
-                                path: AppRoutes.shoppingAssistant,
-                                queryParameters: {'list': list.id}).toString()),
-                            icon:
-                                const Icon(Icons.storefront_outlined, size: 18),
-                            label: Text(shopText(context, '이 목록 구매처 찾기',
-                                'Find stores for this list'))),
                       if ((list.sourceRecipeId ?? '').trim().isNotEmpty)
                         _ShoppingRecipeLink(
                           sourceRecipeReference: list.sourceRecipeId!,

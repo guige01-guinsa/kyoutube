@@ -378,15 +378,6 @@ class _MembershipPageState extends ConsumerState<MembershipPage> {
                         label: LocalizedText(english
                             ? 'Manage or cancel in Google Play'
                             : 'Google Play에서 구독 관리·해지')),
-                    if (membership.valueOrNull?.isAdmin ?? false) ...<Widget>[
-                      const SizedBox(height: 12),
-                      OutlinedButton.icon(
-                        onPressed: () =>
-                            context.push(AppRoutes.membershipAdmin),
-                        icon: const Icon(Icons.admin_panel_settings_outlined),
-                        label: const LocalizedText('회원 관리자 화면'),
-                      ),
-                    ],
                     const SizedBox(height: 20),
                     const LocalizedText(
                       '구독은 Google Play에서 자동 갱신됩니다. 해지해도 이미 결제한 '

@@ -1,4 +1,3 @@
-import '../../../core/config/simple_mode.dart';
 import '../../../core/auth/auth_return.dart';
 import '../../workspace/presentation/workspace_frame.dart';
 import 'package:flutter/material.dart';
@@ -16,42 +15,22 @@ import '../application/recipe_library_provider.dart';
 import '../domain/recipe_library_name.dart';
 import '../../../core/localization/app_localizations.dart';
 import '../domain/unified_recipe.dart';
-import 'recipe_search_exclusions_page.dart';
 import 'recipe_thumbnail.dart';
 
 class MyRecipesPage extends ConsumerStatefulWidget {
-  const MyRecipesPage({
-    super.key,
-    this.initialTab = 0,
-  });
-
-  final int initialTab;
+  const MyRecipesPage({super.key});
 
   @override
   ConsumerState<MyRecipesPage> createState() => _MyRecipesPageState();
 }
 
-class _MyRecipesPageState extends ConsumerState<MyRecipesPage>
-    with SingleTickerProviderStateMixin {
+class _MyRecipesPageState extends ConsumerState<MyRecipesPage> {
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
   _RecipeSort _sort = _RecipeSort.reviewFirst;
-  late final TabController _tabController;
-
-  @override
-  void initState() {
-    super.initState();
-    _tabController = TabController(
-      length: SimpleMode.enabled ? 1 : 2,
-      vsync: this,
-      initialIndex: SimpleMode.enabled ? 0 : widget.initialTab.clamp(0, 1).toInt(),
-    );
-  }
-
   @override
   void dispose() {
     _searchController.dispose();
-    _tabController.dispose();
     super.dispose();
   }
 
@@ -134,12 +113,6 @@ class _MyRecipesPageState extends ConsumerState<MyRecipesPage>
       appBar: AppBar(
         title: Text(libraryTitle),
         actions: [
-          if (!SimpleMode.enabled)
-          IconButton(
-              key: const Key('recipe-professional-tools'),
-              tooltip: context.tr('전문 도구'),
-              onPressed: () => context.push('/chef'),
-              icon: const Icon(Icons.science_outlined)),
           if (MediaQuery.sizeOf(context).width < 480 ||
               MediaQuery.textScalerOf(context).scale(1) > 1.3)
             IconButton(
@@ -167,19 +140,6 @@ class _MyRecipesPageState extends ConsumerState<MyRecipesPage>
               icon: const Icon(Icons.add_circle_outline),
             ),
         ],
-        bottom: SimpleMode.enabled ? null : TabBar(
-          controller: _tabController,
-          tabs: <Widget>[
-            Tab(
-              icon: const Icon(Icons.menu_book_outlined),
-              text: context.tr('나의 레시피'),
-            ),
-            Tab(
-              icon: const Icon(Icons.visibility_off_outlined),
-              text: context.tr('검색 제외 레시피'),
-            ),
-          ],
-        ),
       ),
       body: Center(
           child: ConstrainedBox(
@@ -187,10 +147,7 @@ class _MyRecipesPageState extends ConsumerState<MyRecipesPage>
                   maxWidth: WorkspaceScope.active(context)
                       ? 1180
                       : ScoutStyle.contentWidth),
-              child: TabBarView(
-                controller: _tabController,
-                children: <Widget>[
-                  recipesAsync.when(
+              child: recipesAsync.when(
                     data: (recipes) {
                       return _MyRecipeList(
                         recipes: recipes,
@@ -228,10 +185,6 @@ class _MyRecipesPageState extends ConsumerState<MyRecipesPage>
                     loading: () {
                       return const Center(child: CircularProgressIndicator());
                     },
-                  ),
-                  if (!SimpleMode.enabled)
-                    const RecipeSearchExclusionsPage(showAppBar: false),
-                ],
               ))),
     );
   }
