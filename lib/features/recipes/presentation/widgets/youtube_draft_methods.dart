@@ -33,8 +33,8 @@ class YoutubeDraftMethods extends ConsumerWidget {
       Padding(
           padding: const EdgeInsets.only(top: 8),
           child: LocalizedText(Localizations.localeOf(context).languageCode != 'ko'
-              ? 'Plus: 5/month · Business: 20/month · Up to 20 minutes/video'
-              : '플러스 월 5회 · 비즈니스 월 20회 · 영상 최대 20분')),
+              ? 'Plus: 5/month · Pro: 20/month · Up to 20 minutes/video'
+              : '플러스 월 5회 · 프로 월 20회 · 영상 최대 20분')),
       if (premium && count != null)
         Padding(
             padding: const EdgeInsets.only(top: 6),

@@ -54,6 +54,17 @@ void main() {
     expect(products.forPlan('business_monthly')?.price, '₩19,000');
     expect(products.forPlan('business_annual')?.price, '₩189,000');
   });
+  test('Lite Pro preserves monthly and annual checkout identities', () {
+    final products = fixtureProducts();
+    for (final period in ['monthly', 'annual']) {
+      final code = 'business_$period';
+      final plan = BillingPlan.byCode(code)!;
+      expect(plan.title, '레시피 프로');
+      expect([plan.ai, plan.video], [100, 20]);
+      expect(products.forPlan(code)?.id, 'recipe_scout_business');
+      expect(products.forPlan('plus_$period')?.id, 'recipe_scout_plus');
+    }
+  });
   test('missing monthly plan never falls back to annual', () {
     expect(fixtureProducts(annualOnly: true).forPlan('plus_monthly'), isNull);
   });
@@ -82,8 +93,8 @@ void main() {
     for (final tier in ['plus', 'business']) {
       final month = BillingPlan.byCode('${tier}_monthly')!;
       final year = BillingPlan.byCode('${tier}_annual')!;
-      expect([month.ai, month.video, month.suppliers, month.requests],
-          [year.ai, year.video, year.suppliers, year.requests]);
+      expect([month.title, month.ai, month.video],
+          [year.title, year.ai, year.video]);
     }
   });
 }

@@ -302,9 +302,7 @@ class _MembershipPageState extends ConsumerState<MembershipPage> {
                     for (final plan in BillingPlan.plans
                         .where((p) => p.annual == _annual)) ...[
                       _PlanCard(
-                        title: english
-                            ? (plan.business ? 'Chef Business' : 'Recipe Plus')
-                            : (plan.business ? '셰프 비즈니스' : '레시피 플러스'),
+                        title: plan.title,
                         price: _products?.forPlan(plan.code)?.price ??
                             (english
                                 ? 'Store price unavailable'
@@ -404,8 +402,8 @@ class _MembershipPolicyCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final free = _policyFor('free');
-    final monthly = _policyFor('plus_monthly');
-    final annual = _policyFor('business_monthly');
+    final plus = _policyFor('plus_monthly');
+    final pro = _policyFor('business_monthly');
     return Card(
       child: ExpansionTile(
         initiallyExpanded: true,
@@ -423,8 +421,8 @@ class _MembershipPolicyCard extends StatelessWidget {
                 context.tr('1회/일 · 5회/주 · 10회/월'),
           ),
           _PolicyLine(
-            title: 'Recipe Plus',
-            value: monthly?.allowanceLabelFor(
+            title: BillingPlan.plusTitle,
+            value: plus?.allowanceLabelFor(
                   Localizations.localeOf(context).languageCode,
                 ) ??
                 (Localizations.localeOf(context).languageCode != 'ko'
@@ -432,8 +430,8 @@ class _MembershipPolicyCard extends StatelessWidget {
                     : '5회/일 · 25회/주 · 50회/월'),
           ),
           _PolicyLine(
-            title: 'Chef Business',
-            value: annual?.allowanceLabelFor(
+            title: BillingPlan.proTitle,
+            value: pro?.allowanceLabelFor(
                   Localizations.localeOf(context).languageCode,
                 ) ??
                 context.tr('10회/일 · 50회/주 · 100회/월'),
@@ -503,7 +501,8 @@ class _CurrentMembershipCard extends StatelessWidget {
                 const SizedBox(width: 10),
                 Expanded(
                   child: LocalizedText(
-                    info.displayName,
+                    BillingPlan.byCode(info.planCode)?.periodTitle ??
+                        info.displayName,
                     style: Theme.of(context).textTheme.titleLarge,
                   ),
                 ),

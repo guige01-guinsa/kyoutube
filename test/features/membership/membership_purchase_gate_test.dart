@@ -46,8 +46,11 @@ void main() {
         membershipInfoProvider.overrideWith((_) async {
           if (state == 'loading') return pending.future;
           if (state == 'error') throw StateError('unavailable');
-          return MembershipInfo.fromJson(
-              {'plan_code': state, 'status': 'active'});
+          return MembershipInfo.fromJson({
+            'plan_code': state,
+            'status': 'active',
+            'display_name': state == 'business_annual' ? '셰프 비즈니스' : state,
+          });
         }),
         membershipFeaturesProvider.overrideWith((_) async =>
             const MembershipFeatures(
@@ -64,6 +67,10 @@ void main() {
       final buttons = tester.widgetList<FilledButton>(
           find.byType(FilledButton, skipOffstage: false));
       expect(buttons.length, 2);
+      if (state == 'business_annual') {
+        expect(find.text('프로 연간'), findsOneWidget);
+        expect(find.text('셰프 비즈니스'), findsNothing);
+      }
       expect(
           buttons.where((button) => button.onPressed != null).length,
           state == 'free' || state == 'business_annual'

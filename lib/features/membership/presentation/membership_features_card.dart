@@ -25,7 +25,7 @@ class MembershipFeaturesCard extends ConsumerWidget {
               LocalizedText(
                   '${context.tr('영상 분석')} · ${value.videoMonthlyLimit} ${context.tr('회/월')}')
             else
-              const LocalizedText('영상 분석은 플러스·비즈니스에서 제공합니다.'),
+              const LocalizedText('영상 분석은 플러스·프로에서 제공합니다.'),
           ]),
           loading: () => const LinearProgressIndicator(),
           error: (_, __) => TextButton.icon(

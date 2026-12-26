@@ -1,19 +1,30 @@
-/// Display policy for the launch tiers. Checkout identity and availability come
-/// from the server catalog; price at purchase always comes from Google Play.
+/// Store IDs and checkout availability come from the server catalog.
+/// Google Play supplies live localized prices for the selected billing period.
 class BillingPlan {
-  const BillingPlan(this.code, this.title, this.ai, this.video, this.suppliers,
-      this.requests, this.priceKrw);
+  const BillingPlan(this.code, this.title, this.ai, this.video);
+
   final String code, title;
-  final int ai, video, suppliers, priceKrw;
-  final int? requests;
+  final int ai, video;
+
   bool get annual => code.endsWith('_annual');
+
+  // Retain the existing Play and backend identifiers for purchases and restores.
   bool get business => code.startsWith('business_');
+
+  static const plusTitle = '레시피 플러스';
+  static const proTitle = '레시피 프로';
+
   static const plans = [
-    BillingPlan('plus_monthly', '플러스 월간', 50, 5, 30, 30, 9900),
-    BillingPlan('plus_annual', '플러스 연간', 50, 5, 30, 30, 99000),
-    BillingPlan('business_monthly', '비즈니스 월간', 100, 20, 200, null, 19000),
-    BillingPlan('business_annual', '비즈니스 연간', 100, 20, 200, null, 189000),
+    BillingPlan('plus_monthly', plusTitle, 50, 5),
+    BillingPlan('plus_annual', plusTitle, 50, 5),
+    BillingPlan('business_monthly', proTitle, 100, 20),
+    BillingPlan('business_annual', proTitle, 100, 20),
   ];
+
+  String get periodTitle => business
+      ? (annual ? '프로 연간' : '프로 월간')
+      : (annual ? '플러스 연간' : '플러스 월간');
+
   static BillingPlan? byCode(String code) {
     for (final plan in plans) {
       if (plan.code == code) return plan;
