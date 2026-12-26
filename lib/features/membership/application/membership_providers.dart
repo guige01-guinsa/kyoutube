@@ -42,50 +42,10 @@ final membershipInfoProvider = FutureProvider.autoDispose<MembershipInfo>(
   },
 );
 
-final managedMembershipsProvider =
-    FutureProvider.autoDispose<List<ManagedMembership>>(
-  (ref) {
-    ref.watch(activeAccountIdProvider);
-    return ref.watch(membershipServiceProvider).listManagedMemberships();
-  },
-);
-
-final activeDiscountCampaignsProvider =
-    FutureProvider.autoDispose<List<SubscriptionDiscountCampaign>>(
-  (ref) {
-    ref.watch(activeAccountIdProvider);
-    return ref.watch(membershipServiceProvider).listActiveDiscountCampaigns();
-  },
-);
-
-final managedDiscountCampaignsProvider =
-    FutureProvider.autoDispose<List<SubscriptionDiscountCampaign>>(
-  (ref) {
-    ref.watch(activeAccountIdProvider);
-    return ref.watch(membershipServiceProvider).listManagedDiscountCampaigns();
-  },
-);
-
 final activeMembershipPlanPoliciesProvider =
     FutureProvider.autoDispose<List<MembershipPlanPolicy>>(
   (ref) {
     ref.watch(activeAccountIdProvider);
     return ref.watch(membershipServiceProvider).listActivePlanPolicies();
-  },
-);
-
-final managedMembershipPlanPoliciesProvider =
-    FutureProvider.autoDispose<List<MembershipPlanPolicy>>(
-  (ref) {
-    ref.watch(activeAccountIdProvider);
-    return ref.watch(membershipServiceProvider).listManagedPlanPolicies();
-  },
-);
-
-final youtubeDraftSuccessStatsProvider =
-    FutureProvider.autoDispose<YoutubeDraftSuccessStats>(
-  (ref) {
-    ref.watch(activeAccountIdProvider);
-    return ref.watch(membershipServiceProvider).fetchYoutubeDraftSuccessStats();
   },
 );

@@ -182,7 +182,7 @@ class _AccountPageState extends ConsumerState<AccountPage> {
 
     if (user == null) {
       return Scaffold(
-        appBar: AppBar(title: const LocalizedText('계정 관리')),
+        appBar: AppBar(title: const LocalizedText('내 계정')),
         body: Center(
           child: Padding(
             padding: const EdgeInsets.all(20),
@@ -215,7 +215,7 @@ class _AccountPageState extends ConsumerState<AccountPage> {
 
     final isEnglish = Localizations.localeOf(context).languageCode != 'ko';
     return Scaffold(
-      appBar: AppBar(title: const LocalizedText('계정 관리')),
+      appBar: AppBar(title: const LocalizedText('내 계정')),
       body: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
         child: ScoutPageBody(
@@ -263,7 +263,7 @@ class _AccountPageState extends ConsumerState<AccountPage> {
                 ),
                 ListTile(
                   leading: const Icon(Icons.workspace_premium_outlined),
-                  title: const LocalizedText('회원 및 구독 관리'),
+                  title: const LocalizedText('내 구독과 AI 사용량'),
                   subtitle: const LocalizedText('무료·유료 등급과 AI 사용량을 확인합니다.'),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: _isProcessing

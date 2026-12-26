@@ -56,7 +56,6 @@ void main() {
                 canShareRequestPdf: true,
                 videoMonthlyLimit: 0,
                 supplierLimit: 200)),
-        activeDiscountCampaignsProvider.overrideWith((_) async => []),
         activeMembershipPlanPoliciesProvider.overrideWith((_) async => []),
       ], child: const MaterialApp(home: MembershipPage())));
       await tester.pump();

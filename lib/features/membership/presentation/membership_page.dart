@@ -228,7 +228,7 @@ class _MembershipPageState extends ConsumerState<MembershipPage> {
     final english = Localizations.localeOf(context).languageCode != 'ko';
 
     return Scaffold(
-      appBar: AppBar(title: const LocalizedText('회원 및 구독 관리')),
+      appBar: AppBar(title: const LocalizedText('내 구독과 AI 사용량')),
       body: ScoutPageBody(
           maxWidth: 1000,
           child: Stack(
@@ -237,7 +237,6 @@ class _MembershipPageState extends ConsumerState<MembershipPage> {
                 onRefresh: () async {
                   ref.invalidate(membershipInfoProvider);
                   ref.invalidate(membershipFeaturesProvider);
-                  ref.invalidate(activeDiscountCampaignsProvider);
                   ref.invalidate(activeMembershipPlanPoliciesProvider);
                   await ref.read(membershipInfoProvider.future);
                   await _loadProducts();

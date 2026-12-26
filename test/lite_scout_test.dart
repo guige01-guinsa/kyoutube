@@ -16,6 +16,7 @@ void main() {
       '/search',
       '/simple/import',
       '/account',
+      '/account/mfa',
       '/membership'
     ]) {
       expect(routes.findMatch(Uri.parse(path)).isError, isFalse, reason: path);
@@ -25,11 +26,34 @@ void main() {
       '/business',
       '/chef',
       '/operations',
+      '/account/admin',
       '/membership/admin',
+      '/membership/admin/discounts',
+      '/membership/admin/policies',
+      '/membership/admin/operations',
+      '/membership/admin/operations/inbox',
+      '/membership/admin/affiliate-workflow',
+      '/membership/admin/affiliate-display',
+      '/membership/admin/affiliate-shopping',
+      '/membership/admin/public-suppliers',
+      '/membership/admin/business-tests',
       '/guide',
       '/suppliers'
     ]) {
       expect(routes.findMatch(Uri.parse(path)).isError, isTrue, reason: path);
+    }
+  });
+
+  test('personal client excludes administrative calls and role checks', () {
+    final files = Directory('lib').listSync(recursive: true).whereType<File>();
+    for (final file in files) {
+      if (!file.path.endsWith('.dart')) continue;
+      final source = file.readAsStringSync();
+      for (final marker in [
+        'admin_', 'is_admin', 'isAdmin', '/membership/admin',
+      ]) {
+        expect(source, isNot(contains(marker)), reason: file.path);
+      }
     }
   });
 

@@ -460,7 +460,7 @@ const koreanUiTranslations = <String, String>{
   "Google Play 구독 복원": "Restore Google Play subscription",
   "무료·유료 한도와 차감 기준을 확인하세요.": "Check free and paid limits and usage rules.",
   "성공적으로 만들어진 AI 초안만 차감됩니다.": "Only successfully created AI drafts count toward your limit.",
-  "회원 및 구독 관리": "Members and subscriptions",
+  "내 구독과 AI 사용량": "My subscription and AI usage",
   "활성": "Active",
   "AI 초안": "AI drafts",
   "10회/일 · 50회/주 · 100회/월": "10/day · 50/week · 100/month",
@@ -756,7 +756,6 @@ const koreanUiTranslations = <String, String>{
   "영상 검색이 원활하지 않아 공공 레시피를 보여드려요.": "Video search is unavailable, so public recipes are shown instead.",
   "성공": "successful",
   "1. 업체 소개와 배송 지역 입력\n2. 취급상품·규격·사진 등록\n3. 내용을 확인하고 회원에게 공개": "1. Add your business and delivery regions\n2. Register products, pack sizes and photos\n3. Review and publish for signed-in members",
-  "관리자 홈": "Admin home",
   "보안과 서비스 이용 설정을 관리하세요.": "Manage your security and service preferences.",
   "인증 앱으로 계정을 보호합니다.": "Protect your account with an authenticator app.",
 };

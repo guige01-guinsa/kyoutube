@@ -143,6 +143,9 @@ void main() {
           _app(const AccountPage(), boundary, scale: 2, admin: admin));
       await tester.pumpAndSettle();
       expect(find.text('관리자 홈'), findsNothing);
+      expect(find.text('내 계정'), findsOneWidget);
+      expect(find.text('내 구독과 AI 사용량'), findsOneWidget);
+      expect(find.text('2단계 인증'), findsOneWidget);
       expect(tester.getTopLeft(find.text('로그아웃')).dy,
           greaterThan(tester.getTopLeft(find.text('계정 삭제 안내')).dy));
       expect(tester.getTopLeft(find.text('회원탈퇴')).dy,

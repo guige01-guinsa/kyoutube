@@ -56,33 +56,20 @@ void main() {
     expect(membership.monthlyRemaining, 0);
   });
 
-  test('parses a scheduled discount campaign and selects localized copy', () {
-    final campaign = SubscriptionDiscountCampaign.fromJson(<String, dynamic>{
-      'id': 'campaign-1',
-      'name': '가을 행사',
-      'headline_ko': '첫 달 50% 할인',
-      'headline_en': '50% off your first month',
-      'plan_code': 'paid_monthly',
-      'google_play_offer_id': 'autumn-50',
-      'starts_at': '2026-09-01T00:00:00Z',
-      'ends_at': '2026-10-01T00:00:00Z',
-      'is_active': true,
-    });
-
-    expect(campaign.googlePlayOfferId, 'autumn-50');
-    expect(campaign.headlineFor('ko'), '첫 달 50% 할인');
-    expect(campaign.headlineFor('en'), '50% off your first month');
-    expect(
-      campaign.isRunningAt(DateTime.parse('2026-09-15T00:00:00Z')),
-      isTrue,
-    );
-    expect(
-      campaign.isRunningAt(DateTime.parse('2026-10-01T00:00:00Z')),
-      isFalse,
-    );
+  test('personal plans ignore extra role metadata from the server', () {
+    for (final role in [true, false, 'unknown']) {
+      final info = MembershipInfo.fromJson({
+        'is_admin': role,
+        'plan_code': 'free',
+        'daily_limit': 3,
+        'daily_used': 1,
+      });
+      expect(info.isPaid, isFalse);
+      expect(info.dailyRemaining, 2);
+    }
   });
 
-  test('parses an editable membership policy and formats both locales', () {
+  test('parses an active membership policy and formats both locales', () {
     final policy = MembershipPlanPolicy.fromJson(<String, dynamic>{
       'code': 'paid_monthly',
       'display_name': '월간 유료 회원',

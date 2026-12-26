@@ -300,74 +300,6 @@ class MembershipService {
     return MembershipInfo.fromJson(Map<String, dynamic>.from(data));
   }
 
-  Future<List<ManagedMembership>> listManagedMemberships() async {
-    final rows = await _client.rpc<List<dynamic>>('admin_list_memberships');
-    return rows
-        .whereType<Map>()
-        .map((row) => ManagedMembership.fromJson(
-              Map<String, dynamic>.from(row),
-            ))
-        .toList(growable: false);
-  }
-
-  Future<List<SubscriptionDiscountCampaign>>
-      listActiveDiscountCampaigns() async {
-    final rows = await _client
-        .rpc<List<dynamic>>('get_active_subscription_discount_campaigns');
-    return rows
-        .whereType<Map>()
-        .map((row) => SubscriptionDiscountCampaign.fromJson(
-              Map<String, dynamic>.from(row),
-            ))
-        .toList(growable: false);
-  }
-
-  Future<List<SubscriptionDiscountCampaign>>
-      listManagedDiscountCampaigns() async {
-    final rows = await _client
-        .rpc<List<dynamic>>('admin_list_subscription_discount_campaigns');
-    return rows
-        .whereType<Map>()
-        .map((row) => SubscriptionDiscountCampaign.fromJson(
-              Map<String, dynamic>.from(row),
-            ))
-        .toList(growable: false);
-  }
-
-  Future<void> saveDiscountCampaign({
-    String? id,
-    required String name,
-    required String headlineKo,
-    required String headlineEn,
-    required String planCode,
-    required String googlePlayOfferId,
-    required DateTime startsAt,
-    required DateTime endsAt,
-    required bool isActive,
-  }) async {
-    await _client.rpc<void>(
-      'admin_upsert_subscription_discount_campaign',
-      params: <String, dynamic>{
-        'p_id': id,
-        'p_name': name,
-        'p_headline_ko': headlineKo,
-        'p_headline_en': headlineEn,
-        'p_plan_code': planCode,
-        'p_google_play_offer_id': googlePlayOfferId,
-        'p_starts_at': startsAt.toUtc().toIso8601String(),
-        'p_ends_at': endsAt.toUtc().toIso8601String(),
-        'p_is_active': isActive,
-      },
-    );
-  }
-
-  Future<void> deleteDiscountCampaign(String id) async {
-    await _client.rpc<void>(
-      'admin_delete_subscription_discount_campaign',
-      params: <String, dynamic>{'p_id': id},
-    );
-  }
-
   Future<List<MembershipPlanPolicy>> listActivePlanPolicies() async {
     final rows = await _client
         .from('membership_plans')
@@ -380,62 +312,6 @@ class MembershipService {
               Map<String, dynamic>.from(row),
             ))
         .toList(growable: false);
-  }
-
-  Future<List<MembershipPlanPolicy>> listManagedPlanPolicies() async {
-    final rows =
-        await _client.rpc<List<dynamic>>('admin_list_membership_plan_policies');
-    return rows
-        .whereType<Map>()
-        .map((row) => MembershipPlanPolicy.fromJson(
-              Map<String, dynamic>.from(row),
-            ))
-        .toList(growable: false);
-  }
-
-  Future<YoutubeDraftSuccessStats> fetchYoutubeDraftSuccessStats({
-    int days = 30,
-  }) async {
-    final rows = await _client.rpc<List<dynamic>>(
-      'admin_get_youtube_draft_success_stats',
-      params: <String, dynamic>{'p_days': days},
-    );
-    final row = rows.whereType<Map>().firstOrNull;
-    return YoutubeDraftSuccessStats.fromJson(
-      row == null ? const <String, dynamic>{} : Map<String, dynamic>.from(row),
-    );
-  }
-
-  Future<void> updatePlanPolicy(MembershipPlanPolicy policy) async {
-    await _client.rpc<void>(
-      'admin_update_membership_plan_policy',
-      params: <String, dynamic>{
-        'p_plan_code': policy.code,
-        'p_price_krw': policy.priceKrw,
-        'p_recipe_model': policy.recipeModel,
-        'p_daily_ai_limit': policy.dailyLimit,
-        'p_weekly_ai_limit': policy.weeklyLimit,
-        'p_monthly_ai_limit': policy.monthlyLimit,
-        'p_is_active': policy.isActive,
-      },
-    );
-  }
-
-  Future<void> setManagedMembership({
-    required String userId,
-    required String planCode,
-  }) async {
-    DateTime? validUntil;
-    if (BillingPlan.byCode(planCode)?.annual == false) {
-      validUntil = DateTime.now().toUtc().add(const Duration(days: 31));
-    } else if (BillingPlan.byCode(planCode)?.annual == true) {
-      validUntil = DateTime.now().toUtc().add(const Duration(days: 366));
-    }
-    await _client.rpc<void>('admin_set_membership', params: <String, dynamic>{
-      'p_user_id': userId,
-      'p_plan_code': planCode,
-      'p_valid_until': validUntil?.toIso8601String(),
-    });
   }
 
   Map<String, dynamic> _payload(Object? data) {
