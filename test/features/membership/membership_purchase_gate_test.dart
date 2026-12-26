@@ -67,8 +67,11 @@ void main() {
       final buttons = tester.widgetList<FilledButton>(
           find.byType(FilledButton, skipOffstage: false));
       expect(buttons.length, 2);
+      if (state == 'plus_monthly') {
+        expect(find.text('레시피 플러스 · 월간'), findsOneWidget);
+      }
       if (state == 'business_annual') {
-        expect(find.text('프로 연간'), findsOneWidget);
+        expect(find.text('레시피 프로 · 연간'), findsOneWidget);
         expect(find.text('셰프 비즈니스'), findsNothing);
       }
       expect(

@@ -1,6 +1,17 @@
-# 새 출시 요금제
+# 간편판 구독 운영
 
-현재 운영 기준은 [v63 배포 기록](release-v63.md)과 [출시 전 새 요금제](launch-billing-implementation.md)입니다. DB 0054–0056, 함수 3개와 새 서명 AAB 적용을 완료했고 실제 Play 결제는 설정·검증 전까지 비활성입니다. 아래 이전 월간 프리미엄·연간 베이직 관련 항목은 과거 기록이며 새 판매 정책이 아닙니다.
+[간편판 한국 가격표](SIMPLE_PREVIEW_KO.md#한국-구독-상품-기준표)를 사용한다. 레시피 플러스는 `recipe_scout_plus`, 레시피 프로는 `recipe_scout_business`에 연결한다. 같은 제품의 월간과 연간을 `monthly`와 `annual`로 구분한다. 구매 복원에 사용하는 제품 ID와 서버 코드는 유지한다.
+
+## 한국 요금제 대조
+
+1. Play Console에서 제품 ID, 기본 요금제 ID, 자동 갱신 주기와 대한민국 가격을 확인한다. 기존 가격대와 신규 가입 가격을 구분한다.
+2. [읽기 전용 조회](../tools/test/check_lite_kr_catalog.sql)로 운영 DB의 네 요금제를 점검한다. `catalog_status`가 모두 `aligned`이면 서버의 상품명, 기준 가격, 초안 가격, 제품 ID, 기본 요금제와 결제 주기가 일치한다. 판매 상태와 결제 허용 여부는 별도 열에서 확인한다.
+3. `pending`은 [간편판 가격 변경 SQL](../supabase/migrations/20261226110000_lite_kr_subscription_catalog.sql)이 허용하는 가격 범위에 해당한다. `review`가 있으면 누락된 행, ID, 결제 주기와 [0087](../supabase/migrations/0087_confirmed_membership_prices.sql) 적용 이력을 먼저 확인한다. 기존 마이그레이션과 결제 허용 설정은 그대로 둔다.
+4. Google Play에서 반환한 월간·연간 금액을 앱에 표시한다. DB 조회만으로 실제 결제 금액을 확인할 수 없다.
+
+## 이전 버전 운영 기록
+
+[v63 배포 기록](release-v63.md)과 [출시 당시의 요금제](launch-billing-implementation.md)는 당시 서버와 결제 구현을 설명한다. 아래 가격과 판매 상태는 이력 확인용이다.
 
 # Membership operations
 

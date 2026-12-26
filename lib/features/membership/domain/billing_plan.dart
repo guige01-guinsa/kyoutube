@@ -21,9 +21,7 @@ class BillingPlan {
     BillingPlan('business_annual', proTitle, 100, 20),
   ];
 
-  String get periodTitle => business
-      ? (annual ? '프로 연간' : '프로 월간')
-      : (annual ? '플러스 연간' : '플러스 월간');
+  String get periodTitle => "$title · ${annual ? '연간' : '월간'}";
 
   static BillingPlan? byCode(String code) {
     for (final plan in plans) {

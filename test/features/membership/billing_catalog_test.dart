@@ -54,6 +54,14 @@ void main() {
     expect(products.forPlan('business_monthly')?.price, '₩4,900');
     expect(products.forPlan('business_annual')?.price, '₩49,000');
   });
+  test('current subscription shows the full Lite name and billing period', () {
+    expect({for (final plan in BillingPlan.plans) plan.code: plan.periodTitle}, {
+      'plus_monthly': '레시피 플러스 · 월간',
+      'plus_annual': '레시피 플러스 · 연간',
+      'business_monthly': '레시피 프로 · 월간',
+      'business_annual': '레시피 프로 · 연간',
+    });
+  });
   test('Lite Pro preserves monthly and annual checkout identities', () {
     final products = fixtureProducts();
     for (final period in ['monthly', 'annual']) {
