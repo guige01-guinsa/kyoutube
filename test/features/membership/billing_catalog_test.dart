@@ -47,6 +47,26 @@ MembershipProducts fixtureProducts(
     ]);
 
 void main() {
+  test('switching periods preserves the billing date and tier changes wait', () {
+    final offers = fixtureProducts().offers;
+    expect(offers, hasLength(4));
+    for (final from in offers) {
+      for (final to in offers) {
+        if (from.planCode == to.planCode) {
+          expect(() => MembershipProducts.replacementFor(from, to),
+              throwsA(isA<MembershipException>()));
+          continue;
+        }
+        expect(
+          MembershipProducts.replacementFor(from, to),
+          from.productId == to.productId
+              ? ReplacementMode.withoutProration
+              : ReplacementMode.deferred,
+          reason: '${from.planCode} -> ${to.planCode}',
+        );
+      }
+    }
+  });
   test('base-plan matching never buys first arbitrary annual offer', () {
     final products = fixtureProducts();
     expect(products.forPlan('plus_monthly')?.price, '₩2,900');

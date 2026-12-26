@@ -152,6 +152,7 @@ const koreanUiTranslations = <String, String>{
   "조리의 기준,\n한눈에 확인하세요.": "Your kitchen standards,\nat a glance.",
   "웹에서는 기존 회원권을 사용할 수 있습니다. 신규 결제는 준비 중입니다.": "Your existing membership works on the web. New web subscriptions are not available yet.",
   "구독 변경": "Change subscription",
+  "결제 주기는 지금 변경되며 새 요금은 다음 결제일에 청구됩니다. Google Play에서 금액과 결제일을 확인해 주세요.": "Your billing period changes now. The new price will be charged on your next billing date. Check the amount and date in Google Play.",
   "새 요금제는 다음 결제일부터 적용됩니다. 그때까지 현재 기능을 이용합니다. Google Play에서 가격과 적용일을 확인해 주세요.": "Your new plan starts at the next billing date. Current benefits remain until then. Review the price and effective date in Google Play.",
   "월간": "Monthly",
   "연간": "Annual",

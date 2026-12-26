@@ -34,6 +34,16 @@ class MembershipProducts {
   final String? errorMessage;
   final List<BillingOffer> offers;
 
+  // Auto-renewing base plans of one Play product cannot use deferred.
+  // Preserve the billing date and never request an immediate full charge.
+  static ReplacementMode replacementFor(BillingOffer from, BillingOffer to) {
+    if (from.productId != to.productId) return ReplacementMode.deferred;
+    if (from.basePlanId == to.basePlanId) {
+      throw const MembershipException('현재 구매할 수 없는 상품입니다.');
+    }
+    return ReplacementMode.withoutProration;
+  }
+
   ProductDetails? forPlan(String code) {
     final offer = offers.where((o) => o.planCode == code).firstOrNull;
     if (offer == null || !offer.checkoutEnabled) return null;
@@ -233,7 +243,9 @@ class MembershipService {
       }
       if (old == null) throw const MembershipException('구독 복원 후 다시 시도해 주세요.');
       change = ChangeSubscriptionParam(
-          oldPurchaseDetails: old, replacementMode: ReplacementMode.deferred);
+        oldPurchaseDetails: old,
+        replacementMode: MembershipProducts.replacementFor(oldOffer, selected),
+      );
     }
     if (_client.auth.currentUser?.id != applicationUserName) {
       throw const MembershipException('로그인이 필요합니다.');

@@ -143,6 +143,10 @@ class _MembershipPageState extends ConsumerState<MembershipPage> {
     final info = ref.read(membershipInfoProvider).valueOrNull;
     if (info == null) return;
     if (info.isPaid) {
+      final currentOffer = _products?.offers
+          .where((offer) => offer.planCode == info.planCode)
+          .firstOrNull;
+      final sameProduct = currentOffer?.productId == product.id;
       final confirmed = await showDialog<bool>(
           context: context,
           builder: (context) => AlertDialog(
@@ -150,10 +154,8 @@ class _MembershipPageState extends ConsumerState<MembershipPage> {
                       Localizations.localeOf(context).languageCode != 'ko'
                           ? 'Change subscription'
                           : '구독 변경'),
-                  content: LocalizedText(Localizations.localeOf(context)
-                              .languageCode ==
-                          'en'
-                      ? 'Your new plan starts at the next billing date. Current benefits stay available until then. Review the price and date in Google Play.'
+                  content: LocalizedText(sameProduct
+                      ? '결제 주기는 지금 변경되며 새 요금은 다음 결제일에 청구됩니다. Google Play에서 금액과 결제일을 확인해 주세요.'
                       : '새 요금제는 다음 결제일부터 적용됩니다. 그때까지 현재 기능을 이용합니다. Google Play에서 가격과 적용일을 확인해 주세요.'),
                   actions: [
                     TextButton(
