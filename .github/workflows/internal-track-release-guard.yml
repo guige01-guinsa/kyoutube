@@ -1,66 +1,48 @@
-name: Internal Track Release Guard
+name: Lite 106 signed bundle
 
+# Temporary branch meta/lite-aab-7cf8a37-106 only. Do not merge.
+# Source: 7cf8a37ef987f2fe609b9abe5a451caf76ad2368
+# One approved push from the reviewed commit only. No Play upload.
 on:
   push:
-    branches:
-      - main
-  workflow_dispatch:
-    inputs:
-      localVerification:
-        description: "Allow debug-signing override (must remain false in CI)"
-        type: boolean
-        required: false
-        default: false
-      skipPublicRecipeSyncSmoke:
-        description: "Skip public_recipe_sync x-worker-secret smoke check"
-        type: boolean
-        required: false
-        default: false
-      publicRecipeSyncSmokeSize:
-        description: "public_recipe_sync smoke size (1-200)"
-        type: number
-        required: false
-        default: 1
-      runnerLabel:
-        description: "Runner label for release guard experiment"
-        type: choice
-        required: false
-        default: windows-latest
-        options:
-          - windows-latest
-          - ubuntu-latest
-      simplePreview:
-        description: "Build the simplified Recipe Scout user interface"
-        type: boolean
-        required: false
-        default: false
-      buildNumber:
-        description: "Confirmed unused Google Play version code (required for simplePreview)"
-        type: number
-        required: false
-        default: 0
-      flutterVersion:
-        description: "Pinned Flutter SDK version"
-        type: string
-        required: false
-        default: "3.44.8"
+    branches: ['meta/lite-aab-7cf8a37-106']
+    paths: ['.github/workflows/internal-track-release-guard.yml']
+
+permissions:
+  contents: read
 
 jobs:
   release_guard:
-    if: ${{ github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[build-aab]') }}
-    runs-on: ${{ inputs.runnerLabel || 'windows-latest' }}
+    if: >-
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/meta/lite-aab-7cf8a37-106' &&
+      github.event.before == '7cf8a37ef987f2fe609b9abe5a451caf76ad2368' &&
+      github.run_attempt == '1'
     env:
-      SUPABASE_URL_PRODUCTION: ${{ secrets.SUPABASE_URL_PRODUCTION }}
-      SUPABASE_ANON_KEY_PRODUCTION: ${{ secrets.SUPABASE_ANON_KEY_PRODUCTION }}
-      PUBLIC_RECIPE_SYNC_FUNCTION_URL: ${{ secrets.PUBLIC_RECIPE_SYNC_FUNCTION_URL }}
-      PUBLIC_RECIPE_SYNC_WORKER_SECRET: ${{ secrets.PUBLIC_RECIPE_SYNC_WORKER_SECRET }}
-      ANDROID_KEY_PROPERTIES: ${{ secrets.ANDROID_KEY_PROPERTIES }}
-      ANDROID_UPLOAD_KEYSTORE_BASE64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
-      ANDROID_GOOGLE_SERVICES_JSON: ${{ secrets.ANDROID_GOOGLE_SERVICES_JSON }}
-
+      PLAY_CODE: '106'
+    runs-on: windows-latest
+    timeout-minutes: 35
     steps:
-      - name: Checkout
+      - name: Validate preview-only inputs
+        shell: pwsh
+        run: |
+          if ($env:GITHUB_REF -cne 'refs/heads/meta/lite-aab-7cf8a37-106' -or
+              $env:PLAY_CODE -cne '106') {
+            throw "Unexpected branch or invalid preview version code."
+          }
+
+      - name: Checkout reviewed source
         uses: actions/checkout@v5
+        with:
+          ref: 7cf8a37ef987f2fe609b9abe5a451caf76ad2368
+          persist-credentials: false
+
+      - name: Verify pinned source
+        shell: pwsh
+        run: |
+          if ((git rev-parse HEAD) -cne '7cf8a37ef987f2fe609b9abe5a451caf76ad2368') {
+            throw "Source mismatch"
+          }
 
       - name: Setup Java
         uses: actions/setup-java@v5
@@ -72,46 +54,31 @@ jobs:
         uses: subosito/flutter-action@v2
         timeout-minutes: 15
         with:
-          flutter-version: ${{ inputs.flutterVersion || '3.44.8' }}
-          cache: true
+          flutter-version: 3.44.8
+          cache: false
 
-      - name: Guardrail A - Block LocalVerification in CI
+      - name: Get and verify bundletool
         shell: pwsh
         run: |
-          if ("${{ inputs.localVerification }}" -eq "true") {
-            throw "CI pipeline guard: localVerification must be false."
+          $ErrorActionPreference = 'Stop'
+          $jar = Join-Path $env:RUNNER_TEMP 'bundletool.jar'
+          Invoke-WebRequest -Uri 'https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar' -OutFile $jar
+          if ((Get-FileHash $jar -Algorithm SHA256).Hash -ne 'a099cfa1543f55593bc2ed16a70a7c67fe54b1747bb7301f37fdfd6d91028e29') {
+            throw "Unexpected bundletool digest"
           }
 
-      - name: Guardrail A2 - Allow only main branch dispatch
+      - name: Prepare signing and Firebase files
         shell: pwsh
+        env:
+          ANDROID_KEY_PROPERTIES: ${{ secrets.ANDROID_KEY_PROPERTIES }}
+          ANDROID_UPLOAD_KEYSTORE_BASE64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
+          ANDROID_GOOGLE_SERVICES_JSON: ${{ secrets.ANDROID_GOOGLE_SERVICES_JSON }}
         run: |
-          if ("${{ github.ref_name }}" -ne "main") {
-            throw "CI pipeline guard: run this workflow from main only. Current ref: ${{ github.ref_name }}"
-          }
-
-      - name: Guardrail B - Validate required secrets
-        shell: pwsh
-        run: |
-          $required = @(
-            "SUPABASE_URL_PRODUCTION",
-            "SUPABASE_ANON_KEY_PRODUCTION",
-            "PUBLIC_RECIPE_SYNC_FUNCTION_URL",
-            "PUBLIC_RECIPE_SYNC_WORKER_SECRET",
-            "ANDROID_KEY_PROPERTIES",
-            "ANDROID_UPLOAD_KEYSTORE_BASE64",
-            "ANDROID_GOOGLE_SERVICES_JSON"
-          )
-
-          foreach ($name in $required) {
-            $value = [Environment]::GetEnvironmentVariable($name)
-            if ([string]::IsNullOrWhiteSpace($value)) {
-              throw "CI pipeline guard: required secret '$name' is missing."
+          foreach ($name in @('ANDROID_KEY_PROPERTIES','ANDROID_UPLOAD_KEYSTORE_BASE64','ANDROID_GOOGLE_SERVICES_JSON')) {
+            if ([string]::IsNullOrWhiteSpace([Environment]::GetEnvironmentVariable($name))) {
+              throw "Required signing or Firebase configuration missing: $name"
             }
           }
-
-      - name: Prepare signing and firebase files
-        shell: pwsh
-        run: |
           Set-Content -Path android/key.properties -Value $env:ANDROID_KEY_PROPERTIES -NoNewline
           Set-Content -Path android/app/google-services.json -Value $env:ANDROID_GOOGLE_SERVICES_JSON -NoNewline
 
@@ -156,45 +123,44 @@ jobs:
         shell: pwsh
         run: Add-Content -Path android/gradle.properties -Value "`nkotlin.incremental=false"
 
-      - name: Run release guard validation script
+      - name: Build signed simple preview without production sync
+        shell: pwsh
+        env:
+          SUPABASE_URL_PRODUCTION: ${{ secrets.SUPABASE_URL_PRODUCTION }}
+          SUPABASE_ANON_KEY_PRODUCTION: ${{ secrets.SUPABASE_ANON_KEY_PRODUCTION }}
+        run: |
+          # Keep only referenced icons and report the actual build number in app telemetry.
+          $env:PREVIEW_FLUTTER = (Get-Command flutter).Source
+          $wrapper = Join-Path $env:RUNNER_TEMP 'preview-flutter.ps1'
+          Set-Content -LiteralPath $wrapper -Value '& $env:PREVIEW_FLUTTER @args --tree-shake-icons "--dart-define=APP_BUILD=1.0.1+106"'
+          $options = @{
+            FlutterPath = $wrapper
+            SupabaseUrlProduction = $env:SUPABASE_URL_PRODUCTION
+            SupabaseAnonKeyProduction = $env:SUPABASE_ANON_KEY_PRODUCTION
+            SkipPublicRecipeSyncSmoke = $true
+            EnableSimplePreview = $true
+            BuildNumber = [int]$env:PLAY_CODE
+          }
+          & ./tools/release/run-internal-track-validation.ps1 @options
+          if ($LASTEXITCODE -ne 0) { throw 'Build failed' }
+
+      - name: Check final AAB identity, assets, optimization and signing
         shell: pwsh
         run: |
-          $flutterPath = (Get-Command flutter).Source
-          $args = @(
-            "-File", "tools/release/run-internal-track-validation.ps1",
-            "-FlutterPath", $flutterPath,
-            "-SupabaseUrlProduction", $env:SUPABASE_URL_PRODUCTION,
-            "-SupabaseAnonKeyProduction", $env:SUPABASE_ANON_KEY_PRODUCTION,
-            "-PublicRecipeSyncFunctionUrl", $env:PUBLIC_RECIPE_SYNC_FUNCTION_URL,
-            "-PublicRecipeSyncWorkerSecret", $env:PUBLIC_RECIPE_SYNC_WORKER_SECRET,
-            "-PublicRecipeSyncSmokeSize", "${{ inputs.publicRecipeSyncSmokeSize || 1 }}"
-          )
+          $bundle = 'build/app/outputs/bundle/release/app-release.aab'
+          $ErrorActionPreference = 'Stop'
+          $jar = Join-Path $env:RUNNER_TEMP 'bundletool.jar'
+          & ./tools/release/verify-aab-manifest.ps1 -BundlePath $bundle -VersionCode ([int]$env:PLAY_CODE) -VersionName '1.0.1' -BundletoolPath $jar
+          & ./tools/release/verify-aab-assets.ps1 -BundlePath $bundle
+          & ./tools/release/verify-aab-optimization.ps1 -BundlePath $bundle
+          & ./tools/release/verify-preview-signature.ps1 -BundlePath $bundle
+          $hash = (Get-FileHash -Algorithm SHA256 $bundle).Hash
+          Write-Host "Verified simple preview com.kyoutube.app 1.0.1+$env:PLAY_CODE SHA256 $hash"
 
-          if ("${{ inputs.simplePreview }}" -eq "true") {
-            $number = [long]"${{ inputs.buildNumber || 0 }}"
-            if ($number -lt 1 -or $number -gt 2100000000) {
-              throw "A confirmed unused Google Play version code is required for the simple preview release."
-            }
-            $args += @("-EnableSimplePreview", "-BuildNumber", "$number")
-          }
-
-          if ($IsWindows) {
-            $args = @("-ExecutionPolicy", "Bypass") + $args
-          }
-
-          if ("${{ inputs.skipPublicRecipeSyncSmoke }}" -eq "true") {
-            $args += "-SkipPublicRecipeSyncSmoke"
-          }
-
-          if ("${{ inputs.localVerification }}" -eq "true") {
-            $args += "-LocalVerification"
-          }
-
-          $pwshPath = (Get-Command pwsh).Source
-          & $pwshPath @args
-
-      - name: Upload AAB artifact
+      - name: Save only the verified preview bundle to GitHub Actions
         uses: actions/upload-artifact@v4
         with:
-          name: app-release-aab
+          name: recipe-scout-lite-7cf8a37-v106
           path: build/app/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+          retention-days: 3
