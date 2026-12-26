@@ -1,59 +1,25 @@
-name: Preview signature verification test only
+name: Lite source inventory
 on:
   push:
-    branches: ['meta/internal-aab-8bedead']
-    paths: ['.github/workflows/internal-track-release-guard.yml']
+    branches: ['meta/lite-scout-20261226']
 permissions:
   contents: read
 jobs:
-  verify:
-    if: >-
-      github.ref == 'refs/heads/meta/internal-aab-8bedead' &&
-      github.event.before == 'fc34201aa7a66511f4d93beb957827a26bdb8a9c' &&
-      github.run_attempt == '1'
-    runs-on: windows-latest
-    timeout-minutes: 8
+  inventory:
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
-      - uses: actions/setup-java@v5
+      - uses: actions/upload-artifact@v4
         with:
-          distribution: temurin
-          java-version: "17"
-      - name: Fetch an existing signed release and check the public digest
-        shell: pwsh
-        run: |
-          $bundle = Join-Path $env:RUNNER_TEMP 'previous.aab'
-          Invoke-WebRequest -Uri 'https://github.com/guige01-guinsa/kyoutube/releases/download/v1.0.1%2B99/recipe-scout-v99.aab' -OutFile $bundle
-          if ((Get-FileHash $bundle -Algorithm SHA256).Hash -ne '3bb7d9ec1128f97b2bc3145d32a53d03ce7e8606590080ea537c9819cacad291') { throw "Unexpected v99 release digest" }
-      - name: Reproduce original invocation without logging certificate information
-        shell: pwsh
-        run: |
-          $bundle = Join-Path $env:RUNNER_TEMP 'previous.aab'
-          $result = & jarsigner -J-Duser.language=en -verify $bundle 2>&1
-          $status = $LASTEXITCODE
-          $msg = $result -join ' '
-          Write-Host "Original exit $status. Verified marker: $($msg -match 'jar verified[.]'). Unsigned entries: $($msg -match 'unsigned entries')."
-          function Show-ArgumentCount { Write-Host "Original JVM option argument count: $($args.Count)" }
-          Show-ArgumentCount -J-Duser.language=en
-          exit 0
-      - name: Check signed v99 AAB with quoted arguments
-        shell: pwsh
-        run: |
-          & ./tools/release/verify-preview-signature.ps1 -BundlePath (Join-Path $env:RUNNER_TEMP 'previous.aab')
-      - name: Confirm unsigned archive is rejected
-        shell: pwsh
-        run: |
-          $tmp = Join-Path $env:RUNNER_TEMP 'test-archive'
-          New-Item -ItemType Directory -Path $tmp | Out-Null
-          Set-Content -LiteralPath (Join-Path $tmp 'sample.txt') -Value 'fixture'
-          $unsigned = Join-Path $env:RUNNER_TEMP 'unsigned.zip'
-          Compress-Archive -Path (Join-Path $tmp 'sample.txt') -DestinationPath $unsigned
-          try { & ./tools/release/verify-preview-signature.ps1 -BundlePath $unsigned }
-          catch {
-            if ($_.Exception.Message -ne 'Unsigned content detected.') { throw }
-            Write-Host 'Unsigned archive correctly rejected.'
-            exit 0
-          }
-          throw 'Unsigned archive was accepted'
+          name: public-dart-inventory
+          retention-days: 1
+          path: |
+            lib/**/*.dart
+            test/**/*.dart
+            pubspec.yaml
+            pubspec.lock
+            analysis_options.yaml
+            packages/youtube_recipe_search/pubspec.yaml
+            packages/youtube_recipe_search/lib/**/*.dart
