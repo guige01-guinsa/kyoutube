@@ -420,7 +420,7 @@ class _MembershipPolicyCard extends StatelessWidget {
             value: free?.allowanceLabelFor(
                   Localizations.localeOf(context).languageCode,
                 ) ??
-                context.tr('1회/일 · 5회/주 · 10회/월'),
+                context.tr('한도 정보를 불러오지 못했습니다.'),
           ),
           _PolicyLine(
             title: BillingPlan.plusTitle,

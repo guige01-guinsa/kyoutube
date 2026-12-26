@@ -72,6 +72,10 @@ void main() {
                   RepaintBoundary(key: boundary, child: child!),
               home: const MembershipPage())));
       await tester.pumpAndSettle();
+      expect(
+          find.text(en ? 'Usage limits are currently unavailable.' : '한도 정보를 불러오지 못했습니다.',
+              skipOffstage: false),
+          findsOneWidget);
       final annual = find.text(en ? 'Annual' : '연간');
       await tester.scrollUntilVisible(annual, 250,
           scrollable: find.byType(Scrollable).first);

@@ -736,6 +736,7 @@ const spanishUiTranslations = <String, String>{
   "Your email address is used to sign in.": "Tu dirección de correo electrónico se usa para iniciar sesión.",
   "Your existing membership works on the web. New web subscriptions are not available yet.": "Tu membresía actual funciona en la web. Las nuevas suscripciones web aún no están disponibles.",
   "Your kitchen standards,\nat a glance.": "Tus estándares de cocina,\nde un vistazo.",
+  "Usage limits are currently unavailable.": "Los límites de uso no están disponibles en este momento.",
   "Your billing period changes now. The new price will be charged on your next billing date. Check the amount and date in Google Play.": "El período de facturación cambia ahora. El nuevo precio se cobrará en la próxima fecha de facturación. Revisa el importe y la fecha en Google Play.",
   "Your new plan starts at the next billing date. Current benefits remain until then. Review the price and effective date in Google Play.": "Tu nuevo plan comienza en la próxima fecha de facturación. Los beneficios actuales se mantienen hasta entonces. Revisa el precio y la fecha de vigencia en Google Play.",
   "Your new plan starts at the next billing date. Current benefits stay available until then. Review the price and date in Google Play.": "Tu nuevo plan comienza en la próxima fecha de facturación. Los beneficios actuales siguen disponibles hasta entonces. Revisa el precio y la fecha en Google Play.",
