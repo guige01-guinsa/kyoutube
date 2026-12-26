@@ -10,5 +10,5 @@ String? recipeOwnerName(Map<String, dynamic>? metadata) {
 String recipeLibraryName({String? owner, bool english = false}) {
   final name = owner?.trim() ?? '';
   if (name.isEmpty) return english ? 'Personal recipes' : '개인 레시피';
-  return english ? '$name’s recipes' : '${name}님 레시피';
+  return english ? '$name’s recipes' : '$name님 레시피';
 }
