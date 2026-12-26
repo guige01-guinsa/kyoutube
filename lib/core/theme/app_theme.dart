@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 abstract final class ScoutStyle {
-  // Ivory, plum and apricot: shared by personal and business workspaces.
   static const ink = Color(0xFF332A32);
   static const plum = Color(0xFF69445F);
   static const blush = Color(0xFFF0E6EC);
@@ -12,15 +11,10 @@ abstract final class ScoutStyle {
   // Compatibility aliases for existing feature widgets.
   static const forest = plum;
   static const mint = blush;
-  static const sidebar = cream;
-  static const sidebarForeground = ink;
-  static const sidebarMuted = muted;
   static const selection = blush;
   static const readingWidth = 840.0;
   static const formWidth = 900.0;
   static const workspaceWidth = 1200.0;
-  static const sidebarWidth = 246.0;
-  static const desktopBreakpoint = 1100.0;
   static const contentWidth = readingWidth;
 }
 

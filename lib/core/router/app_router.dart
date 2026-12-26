@@ -21,7 +21,6 @@ import '../../features/recipes/presentation/my_recipes_page.dart';
 import '../../features/recipes/presentation/recipe_detail_page.dart';
 import '../../features/recipes/presentation/subscriber_recipe_detail_page.dart';
 import '../../features/search/presentation/recommended_recipe_search_page.dart';
-import '../../features/youtube/presentation/youtube_search_page.dart';
 
 class AppRoutes {
   const AppRoutes._();
@@ -41,27 +40,6 @@ class AppRoutes {
   static const String myRecipes = '/my-recipes';
   static const String kitchen = '/kitchen';
   static const String shoppingReview = '/shopping-review';
-
-  static String recipeDetail(String id) =>
-      '/recipes/${Uri.encodeComponent(id)}';
-
-  static String recommendedSearchFor(String query) =>
-      '$recommendedSearch?q=${Uri.encodeQueryComponent(query)}';
-
-  static String creatorDetail(String id) =>
-      '/creator/${Uri.encodeComponent(id)}';
-
-  static String myRecipeDetail(String id) =>
-      '/my-recipes/${Uri.encodeComponent(id)}';
-
-  static String kitchenWithTab(String tab) =>
-      '$kitchen?tab=${Uri.encodeQueryComponent(tab)}';
-
-  static String myRecipesWithTab(String tab) =>
-      '$myRecipes?tab=${Uri.encodeQueryComponent(tab)}';
-
-  static String shoppingReviewWithSource(String source) =>
-      '$shoppingReview?source=${Uri.encodeQueryComponent(source)}';
 }
 
 class AppRouter {
@@ -144,16 +122,12 @@ class AppRouter {
               ),
             ),
 
-            // YouTube recipe search.
+            // Keep older links usable through the combined search.
             GoRoute(
-              onExit: (context, state) => ProviderScope.containerOf(context)
-                  .read(workspaceNavigationProvider)
-                  .confirmLeave(),
               path: AppRoutes.youtube,
-              builder: (BuildContext context, GoRouterState state) =>
-                  YoutubeSearchPage(
-                initialQuery: state.uri.queryParameters['q'],
-              ),
+              redirect: (_, state) => state.uri
+                  .replace(path: AppRoutes.recommendedSearch)
+                  .toString(),
             ),
 
             // Auth.

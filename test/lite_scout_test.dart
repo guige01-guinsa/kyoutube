@@ -59,6 +59,18 @@ void main() {
     }
   });
 
+  test('Android splash reuses the launcher artwork at each density', () {
+    const res = 'android/app/src/main/res';
+    expect(File('$res/drawable/launch_background.xml').readAsStringSync(),
+        contains('@mipmap/ic_launcher_foreground'));
+    for (final density in ['mdpi', 'hdpi', 'xhdpi', 'xxhdpi', 'xxxhdpi']) {
+      expect(File('$res/mipmap-$density/ic_launcher_foreground.png').lengthSync(),
+          greaterThan(0));
+      expect(File('$res/drawable-$density/launch_image.png').existsSync(),
+          isFalse);
+    }
+  });
+
   test('lite excludes document plugins, professional modules and large assets',
       () {
     final manifest = File('pubspec.yaml').readAsStringSync();

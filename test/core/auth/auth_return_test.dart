@@ -16,9 +16,19 @@ void main() {
       '/shopping\n',
       '/business-workspaces/shop/receiving/request?line=2',
       '/membership/admin',
+      '/shopping/suppliers',
+      '/account/admin',
       '/unknown'
     ]) {
       expect(safeAuthReturn(bad), isNull, reason: bad);
+    }
+    for (final destination in [
+      '/simple/import?url=https%3A%2F%2Fyoutu.be%2F12345678901',
+      '/creator/new',
+      '/my-recipes/0123',
+      '/ingredient-search/results?ingredients=egg',
+    ]) {
+      expect(safeAuthReturn(destination), destination);
     }
     const path = '/shopping?list=123';
     expect(safeAuthReturn(path), path);

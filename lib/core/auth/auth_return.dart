@@ -20,23 +20,26 @@ String? safeAuthReturn(String? value) {
       ['/login', '/account/mfa', '/reset-password'].contains(uri.path)) {
     return null;
   }
-  if (uri.path == '/simple/import') return uri.toString();
-  const roots = [
-    'workspace',
-    'search',
-    'membership',
-    'shopping',
-    'shopping-review',
-    'kitchen',
-    'account',
-    'my-recipes',
-    'recipes',
-    'creator',
-    'ingredient-search',
-    'youtube',
-  ];
-  if (uri.path.startsWith('/membership/')) return null;
-  return roots.contains(uri.pathSegments.firstOrNull) ? uri.toString() : null;
+  const destinations = {
+    '/workspace',
+    '/search',
+    '/membership',
+    '/shopping',
+    '/shopping-review',
+    '/kitchen',
+    '/account',
+    '/my-recipes',
+    '/creator',
+    '/ingredient-search',
+    '/ingredient-search/results',
+    '/youtube',
+    '/simple/import',
+  };
+  final parts = uri.pathSegments;
+  final recipe = parts.length == 2 &&
+      const {'recipes', 'my-recipes', 'creator'}.contains(parts.first) &&
+      parts.last.isNotEmpty;
+  return destinations.contains(uri.path) || recipe ? uri.toString() : null;
 }
 
 String loginFor(String location, {bool resume = false, String? account}) =>
