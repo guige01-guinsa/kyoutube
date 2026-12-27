@@ -1,5 +1,10 @@
 // Personal recipe and shopping interface. Keep dynamic placeholders intact.
 const spanishUiTranslations = <String, String>{
+  "Make every meal your own": "Haz tuya cada comida",
+  "Meal idea": "Idea de comida",
+  "Vegetable bibimbap": "Bibimbap de verduras",
+  "Find cooking videos": "Buscar videos de cocina",
+
   "Annual plans are charged once per year. Monthly limits are the same for monthly and annual plans. Video analysis: up to 20 minutes per video; starting analysis counts toward the video limit. Saved data remains after expiry.": "Los planes anuales se cobran una vez al año. Los límites mensuales son iguales para los planes mensuales y anuales. El análisis admite videos de hasta 20 minutos y se descuenta al iniciarlo. Los datos guardados se conservan al vencer la suscripción.",
   "{0} seconds since request · Including waiting time": "{0} segundos desde la solicitud · incluye la espera",
   "Introduction": "Introducción",

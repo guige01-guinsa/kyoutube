@@ -1,5 +1,10 @@
 // Personal recipe and shopping interface. Keep dynamic placeholders intact.
 const koreanUiTranslations = <String, String>{
+  "나만의 한 끼를 시작해요": "Make every meal your own",
+  "오늘의 요리 아이디어": "Meal idea",
+  "산채비빔밥": "Vegetable bibimbap",
+  "요리 영상 찾아보기": "Find cooking videos",
+
   "연간 요금은 1년치가 한 번에 결제됩니다. 같은 등급은 월간·연간의 월 사용 한도가 같습니다. 영상은 최대 20분이며 분석 시작 시 횟수가 차감됩니다. 만료 후에도 저장 데이터는 보관됩니다.": "Annual plans are charged once per year. Monthly limits are the same for monthly and annual plans. Video analysis: up to 20 minutes per video; starting analysis counts toward the video limit. Saved data remains after expiry.",
   "인사말": "Introduction",
   "비공개 업로드": "Private upload",
