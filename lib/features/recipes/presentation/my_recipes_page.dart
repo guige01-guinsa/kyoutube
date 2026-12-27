@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import '../../../core/auth/auth_return.dart';
 import '../../workspace/presentation/workspace_frame.dart';
 import 'package:flutter/material.dart';
@@ -27,12 +29,53 @@ class MyRecipesPage extends ConsumerStatefulWidget {
 
 class _MyRecipesPageState extends ConsumerState<MyRecipesPage> {
   final TextEditingController _searchController = TextEditingController();
+  String _searchInput = '';
   String _searchQuery = '';
+  Timer? _searchDebounce;
   _RecipeSort _sort = _RecipeSort.reviewFirst;
+
+  @override
+  void initState() {
+    super.initState();
+    _searchController.addListener(_onSearchEditingChanged);
+  }
+
   @override
   void dispose() {
+    _searchDebounce?.cancel();
+    _searchController.removeListener(_onSearchEditingChanged);
     _searchController.dispose();
     super.dispose();
+  }
+
+  void _onSearchEditingChanged() {
+    final editing = _searchController.value;
+    if (_searchInput != editing.text) {
+      setState(() {
+        _searchInput = editing.text;
+      });
+    }
+
+    _searchDebounce?.cancel();
+    // Korean and other IMEs send provisional text while composing. Wait
+    // for commit, including when the committed text itself has not changed.
+    if (editing.composing.isValid && !editing.composing.isCollapsed) return;
+
+    final query = editing.text.trim();
+    if (query == _searchQuery) return;
+    if (query.isEmpty) {
+      setState(() {
+        _searchQuery = '';
+      });
+      return;
+    }
+
+    _searchDebounce = Timer(const Duration(milliseconds: 300), () {
+      if (!mounted) return;
+      setState(() {
+        _searchQuery = query;
+      });
+    });
   }
 
   Future<void> _refresh() async {
@@ -42,10 +85,6 @@ class _MyRecipesPageState extends ConsumerState<MyRecipesPage> {
 
   void _clearSearch() {
     _searchController.clear();
-
-    setState(() {
-      _searchQuery = '';
-    });
   }
 
   Future<void> _openRecipe(BuildContext context, UnifiedRecipe recipe) async {
@@ -157,43 +196,26 @@ class _MyRecipesPageState extends ConsumerState<MyRecipesPage> {
                   maxWidth: WorkspaceScope.active(context)
                       ? 1180
                       : ScoutStyle.contentWidth),
-              child: recipesAsync.when(
-                data: (recipes) {
-                  return _MyRecipeList(
-                    recipes: recipes,
-                    searchController: _searchController,
-                    searchQuery: _searchQuery,
-                    onSearchChanged: (value) {
-                      setState(() {
-                        _searchQuery = value;
-                      });
-                    },
-                    onClearSearch: _clearSearch,
-                    sort: _sort,
-                    onSortChanged: (value) {
-                      setState(() {
-                        _sort = value;
-                      });
-                    },
-                    onRefresh: _refresh,
-                    onOpenRecipe: (recipe) {
-                      _openRecipe(context, recipe);
-                    },
-                  );
+              // Keep the search controls mounted while only the result area
+              // changes. Removing the TextField during loading interrupts IME
+              // composition and dismisses the keyboard.
+              child: _MyRecipeList(
+                recipesAsync: recipesAsync,
+                searchController: _searchController,
+                searchInput: _searchInput,
+                searchQuery: _searchQuery,
+                onClearSearch: _clearSearch,
+                sort: _sort,
+                onSortChanged: (value) {
+                  setState(() {
+                    _sort = value;
+                  });
                 },
-                error: (error, stackTrace) {
-                  return CenteredStateView(
-                    icon: Icons.cloud_off_outlined,
-                    title: '레시피를 불러오지 못했습니다',
-                    message: '잠시 후 다시 시도해 주세요.',
-                    actionLabel: context.tr('다시 시도'),
-                    onAction: () => ref.invalidate(
-                      myUnifiedRecipesProvider(_searchQuery),
-                    ),
-                  );
-                },
-                loading: () {
-                  return const Center(child: CircularProgressIndicator());
+                onRefresh: _refresh,
+                onRetry: () =>
+                    ref.invalidate(myUnifiedRecipesProvider(_searchQuery)),
+                onOpenRecipe: (recipe) {
+                  _openRecipe(context, recipe);
                 },
               ))),
     );
@@ -202,29 +224,35 @@ class _MyRecipesPageState extends ConsumerState<MyRecipesPage> {
 
 class _MyRecipeList extends StatelessWidget {
   const _MyRecipeList({
-    required this.recipes,
+    required this.recipesAsync,
     required this.searchController,
+    required this.searchInput,
     required this.searchQuery,
-    required this.onSearchChanged,
     required this.onClearSearch,
     required this.sort,
     required this.onSortChanged,
     required this.onRefresh,
+    required this.onRetry,
     required this.onOpenRecipe,
   });
 
-  final List<UnifiedRecipe> recipes;
+  final AsyncValue<List<UnifiedRecipe>> recipesAsync;
   final TextEditingController searchController;
+  final String searchInput;
   final String searchQuery;
-  final ValueChanged<String> onSearchChanged;
   final VoidCallback onClearSearch;
   final _RecipeSort sort;
   final ValueChanged<_RecipeSort> onSortChanged;
   final Future<void> Function() onRefresh;
+  final VoidCallback onRetry;
   final ValueChanged<UnifiedRecipe> onOpenRecipe;
 
   @override
   Widget build(BuildContext context) {
+    final showResults = !recipesAsync.isLoading && !recipesAsync.hasError;
+    final recipes = showResults
+        ? recipesAsync.valueOrNull ?? const <UnifiedRecipe>[]
+        : const <UnifiedRecipe>[];
     final sortedRecipes = List<UnifiedRecipe>.from(recipes)
       ..sort((left, right) => _compareRecipes(left, right, sort));
     return LayoutBuilder(builder: (context, box) {
@@ -250,19 +278,21 @@ class _MyRecipeList extends StatelessWidget {
                 children: <Widget>[
                   ScoutSectionLabel(
                     title: context.tr('다시 만들고 싶은 맛을 모아두세요.'),
-                    subtitle:
-                        Localizations.localeOf(context).languageCode != 'ko'
+                    subtitle: showResults
+                        ? Localizations.localeOf(context).languageCode != 'ko'
                             ? '${recipes.length} recipes in this result'
-                            : '현재 목록 ${recipes.length}개',
+                            : '현재 목록 ${recipes.length}개'
+                        : null,
                   ),
                   ScoutAdaptiveGrid(minTileWidth: 320, gap: 12, children: [
                     TextField(
+                      key: const Key('saved-recipe-search'),
                       controller: searchController,
                       decoration: InputDecoration(
                         labelText: context.tr('저장한 레시피 검색'),
                         hintText: context.tr('제목, 재료, 메모로 검색'),
                         prefixIcon: const Icon(Icons.search),
-                        suffixIcon: searchQuery.isEmpty
+                        suffixIcon: searchInput.isEmpty
                             ? null
                             : IconButton(
                                 onPressed: onClearSearch,
@@ -271,7 +301,6 @@ class _MyRecipeList extends StatelessWidget {
                               ),
                         border: const OutlineInputBorder(),
                       ),
-                      onChanged: onSearchChanged,
                     ),
                     DropdownButtonFormField<_RecipeSort>(
                       isExpanded: true,
@@ -296,6 +325,23 @@ class _MyRecipeList extends StatelessWidget {
                     ),
                   ]),
                 ],
+              );
+            }
+
+            if (recipesAsync.isLoading) {
+              return const SizedBox(
+                height: 160,
+                child: Center(child: CircularProgressIndicator()),
+              );
+            }
+
+            if (recipesAsync.hasError) {
+              return CenteredStateView(
+                icon: Icons.cloud_off_outlined,
+                title: '레시피를 불러오지 못했습니다',
+                message: '잠시 후 다시 시도해 주세요.',
+                actionLabel: context.tr('다시 시도'),
+                onAction: onRetry,
               );
             }
 
