@@ -13,13 +13,84 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  play:
+    # Off unless a dedicated federated identity and no-cost use are confirmed.
+    if: >-
+      github.repository == 'guige01-guinsa/kyoutube' &&
+      github.event.repository.visibility == 'public' &&
+      github.ref == 'refs/heads/main' &&
+      vars.RECIPE_SCOUT_PLAY_FREE_VERIFIED == 'true' &&
+      vars.RECIPE_SCOUT_WIF_PROVIDER != '' &&
+      vars.RECIPE_SCOUT_PLAY_READER != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      code: ${{ steps.live.outputs.code }}
+      digest: ${{ steps.live.outputs.digest }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/weekly
+      - id: auth
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3
+        with:
+          workload_identity_provider: ${{ vars.RECIPE_SCOUT_WIF_PROVIDER }}
+          service_account: ${{ vars.RECIPE_SCOUT_PLAY_READER }}
+          token_format: access_token
+          access_token_lifetime: 300s
+          access_token_scopes: https://www.googleapis.com/auth/androidpublisher
+          create_credentials_file: false
+          export_environment_variables: false
+      - id: live
+        env:
+          PLAY_TOKEN: ${{ steps.auth.outputs.access_token }}
+        run: python3 .github/weekly/play.py
+
+  resolve:
+    needs: play
+    if: >-
+      !cancelled() && github.repository == 'guige01-guinsa/kyoutube' &&
+      github.event.repository.visibility == 'public' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      source: ${{ steps.target.outputs.source }}
+      version: ${{ steps.target.outputs.version }}
+      mode: ${{ steps.target.outputs.mode }}
+      label: ${{ steps.target.outputs.label }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/weekly
+      - name: Test release selection without network
+        run: python3 -m unittest discover -s .github/weekly -p 'test_*.py'
+      - name: Resolve production source
+        id: target
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PLAY_CODE: ${{ needs.play.outputs.code }}
+          PLAY_DIGEST: ${{ needs.play.outputs.digest }}
+          CONFIRMED_CODE: ${{ vars.RECIPE_SCOUT_CONFIRMED_CODE }}
+        run: python3 .github/weekly/resolve.py
+
   weekly-review:
-    if: github.repository == 'guige01-guinsa/kyoutube' && github.event.repository.visibility == 'public'
+    needs: resolve
+    if: "!cancelled() && needs.resolve.result == 'success'"
+    name: review ${{ needs.resolve.outputs.mode }} ${{ needs.resolve.outputs.version }} ${{ needs.resolve.outputs.source }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-      # Reviewed application source for HERB 109, independent of main.
-      REVIEW_SHA: 305c30f88b2ea5255bcb840823ca1319dfe1d163
+      REVIEW_SHA: ${{ needs.resolve.outputs.source }}
+      REVIEW_CODE: ${{ needs.resolve.outputs.version }}
+      REVIEW_LABEL: ${{ needs.resolve.outputs.label }}
       FLUTTER_SUPPRESS_ANALYTICS: 'true'
       DART_SUPPRESS_ANALYTICS: 'true'
 
@@ -34,8 +105,20 @@ jobs:
         id: source
         run: |
           test "$(git rev-parse HEAD)" = "$REVIEW_SHA"
-          test -f test/herb_home_page_test.dart
-          test -f test/lite_scout_test.dart
+          test -f pubspec.yaml
+          test -n "$(find test -name '*_test.dart' -print -quit)"
+          if [ "$REVIEW_CODE" = 109 ]; then
+            test -f test/herb_home_page_test.dart
+            test -f test/lite_scout_test.dart
+          fi
+          python3 - <<'PY'
+          import json, os, re
+          version = json.load(open(".fvmrc"))["flutter"]
+          if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version):
+              raise SystemExit("Missing pinned Flutter version")
+          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+              print("flutter=" + version, file=out)
+          PY
           test -s pubspec.lock
 
       - name: Release guard tests
@@ -51,7 +134,7 @@ jobs:
       - name: Setup Flutter
         uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
         with:
-          flutter-version: '3.44.8'
+          flutter-version: ${{ steps.source.outputs.flutter }}
           cache: false
           pub-cache: false
 
@@ -79,7 +162,9 @@ jobs:
           TESTS: ${{ steps.tests.outcome }}
         run: |
           {
-            echo "## 레시피 스카우트 109번 주간 검사"
+            echo "## 레시피 스카우트 ${REVIEW_CODE}번 주간 검사"
+            echo "$REVIEW_LABEL"
+            echo
             echo "검사 대상 $REVIEW_SHA"
             echo
             echo "| 검사 | 결과 |"
