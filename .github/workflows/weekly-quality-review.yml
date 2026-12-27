@@ -1,0 +1,95 @@
+name: Recipe Scout Weekly Quality Review
+
+on:
+  schedule:
+    # Monday 07:17 in Korea (UTC+9).
+    - cron: '17 22 * * 0'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: recipe-scout-weekly-quality
+  cancel-in-progress: false
+
+jobs:
+  weekly-review:
+    if: github.repository == 'guige01-guinsa/kyoutube' && github.event.repository.visibility == 'public'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # Reviewed application source for HERB 109, independent of main.
+      REVIEW_SHA: 305c30f88b2ea5255bcb840823ca1319dfe1d163
+      FLUTTER_SUPPRESS_ANALYTICS: 'true'
+      DART_SUPPRESS_ANALYTICS: 'true'
+
+    steps:
+      - name: Checkout approved source
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ env.REVIEW_SHA }}
+          persist-credentials: false
+
+      - name: Verify approved source
+        id: source
+        run: |
+          test "$(git rev-parse HEAD)" = "$REVIEW_SHA"
+          test -f test/herb_home_page_test.dart
+          test -f test/lite_scout_test.dart
+          test -s pubspec.lock
+
+      - name: Release guard tests
+        id: guard
+        run: python3 -m unittest discover -s tools/release/tests -p "test_*.py"
+
+      - name: Setup Java
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
+        with:
+          flutter-version: '3.44.8'
+          cache: false
+          pub-cache: false
+
+      - name: Check locked dependencies
+        id: deps
+        run: flutter pub get --enforce-lockfile
+
+      - name: Analyze source
+        id: analysis
+        run: flutter analyze --no-pub
+
+      - name: Run existing tests
+        id: tests
+        if: "!cancelled() && steps.deps.outcome == 'success'"
+        run: flutter test --no-pub
+
+      - name: Weekly summary
+        if: always()
+        env:
+          RESULT: ${{ job.status }}
+          SOURCE: ${{ steps.source.outcome }}
+          GUARD: ${{ steps.guard.outcome }}
+          DEPS: ${{ steps.deps.outcome }}
+          ANALYSIS: ${{ steps.analysis.outcome }}
+          TESTS: ${{ steps.tests.outcome }}
+        run: |
+          {
+            echo "## 레시피 스카우트 109번 주간 검사"
+            echo "검사 대상 $REVIEW_SHA"
+            echo
+            echo "| 검사 | 결과 |"
+            echo "|---|---|"
+            echo "| 소스 확인 | $SOURCE |"
+            echo "| 출시 안전장치 테스트 | $GUARD |"
+            echo "| 패키지 잠금 검증 | $DEPS |"
+            echo "| 정적 분석 | $ANALYSIS |"
+            echo "| Flutter 테스트 | $TESTS |"
+            echo "| 전체 | $RESULT |"
+            echo
+            echo "success는 통과, failure는 실패, skipped는 미실행입니다."
+          } >> "$GITHUB_STEP_SUMMARY"
