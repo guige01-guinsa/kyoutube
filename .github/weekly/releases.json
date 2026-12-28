@@ -5,17 +5,20 @@
     "107": {
       "source": "07a856a0a72c51076bb73bae49a66452b0954ef4",
       "sha256": "fbab90da348c65d6bf1b3a06613a556ecad3fbafe55cbe05565adc59ede97e8e",
-      "run": 51979513726
+      "run": 51979513726,
+      "package": "com.kyoutube.app"
     },
     "108": {
       "source": "36ba7450063e30f620134d24ce618c460ad74640",
       "sha256": "ec02918208ce335bd4092ec6ab39c5ebca645764f5c68aca96591d0d850cffa1",
-      "run": 52037674518
+      "run": 52037674518,
+      "package": "com.kyoutube.app"
     },
     "109": {
       "source": "305c30f88b2ea5255bcb840823ca1319dfe1d163",
       "sha256": "b6730ccf02c629e29194467c7e64c6e10fd9b02e077be640302ad4d310345c0c",
-      "run": 52113432094
+      "run": 52113432094,
+      "package": "com.kyoutube.app"
     }
   }
 }
