@@ -138,6 +138,62 @@ void main() {
     expect(replacement.draftId, isNot(first.draftId));
   });
 
+  test('refresh preserves servings and only reuses unchanged purchase rows',
+      () async {
+    final memory = _MemoryStore();
+    final store = ShoppingReviewDraftStore(storage: memory);
+    const source = 'creator:rice';
+    ShoppingReviewDraftItem row(String text, int index) =>
+        ShoppingReviewDraftItem(
+          localId: 'ingredient-$index',
+          ingredientText: text,
+          name: text.split(' ').first,
+          quantityInput: '',
+          quantity: null,
+          unit: null,
+        );
+    Future<ShoppingReviewDraft> open(List<String> texts,
+            {String user = 'chef', String recipe = source}) =>
+        ShoppingReviewDraftStore(storage: memory).getOrCreateDraft(
+          userId: user,
+          sourceRecipeId: recipe,
+          initialItems: List.generate(texts.length, (i) => row(texts[i], i)),
+        );
+    final first = await store.getOrCreateDraft(
+      userId: 'chef',
+      sourceRecipeId: source,
+      initialItems: [
+        row('쌀 200g', 0).copyWith(
+          name: '햅쌀',
+          quantity: 1,
+          quantityInput: '1',
+          unit: 'kg',
+          purchaseConfirmed: true,
+        ),
+        row('물 500ml', 1).copyWith(selected: false),
+        row('달걀 2개', 2).copyWith(selected: false),
+      ],
+    );
+    await store.saveDraft(
+      userId: 'chef',
+      draft: rescaleShoppingReviewDraftServings(first,
+          recipeServings: 2, targetServings: 3.1255),
+    );
+    final texts = ['물 500ml', '달걀 3개', '쌀 200g', '참기름 1큰술'];
+    final refreshed = await open(texts);
+    expect(refreshed.recipeServings, 2);
+    expect(refreshed.targetServings, 3.1255);
+    expect(refreshed.items.map((i) => i.selected), [false, true, true, true]);
+    expect(refreshed.items[2].name, '햅쌀');
+    expect(refreshed.items[2].purchaseConfirmed, isTrue);
+    expect(refreshed.items[2].unit, 'kg');
+    expect(refreshed.items.map((i) => i.quantity), [null, null, 1, null]);
+    expect(refreshed.createIdempotencyKey, isNot(first.createIdempotencyKey));
+    expect((await open(texts)).serialize(), refreshed.serialize());
+    expect((await open(texts, user: 'other')).targetServings, 1);
+    expect((await open(texts, recipe: 'creator:other')).recipeServings, 1);
+  });
+
   test('corrupt and unsupported drafts return typed storage errors', () async {
     final store = _MemoryStore();
     final drafts = ShoppingReviewDraftStore(

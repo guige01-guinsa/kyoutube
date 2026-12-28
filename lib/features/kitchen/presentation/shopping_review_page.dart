@@ -37,6 +37,8 @@ class ShoppingReviewPage extends ConsumerStatefulWidget {
 
 class _ShoppingReviewPageState extends ConsumerState<ShoppingReviewPage> {
   ShoppingReviewDraft? _draft;
+  // Keep recipe quantities out of the saved and submitted purchase fields.
+  late Map<String, ShoppingPlanItem> _recipeItems;
   ShoppingReviewDraftController? _draftController;
   Timer? _saveTimer;
   final _recipeServings = TextEditingController(text: '1');
@@ -103,6 +105,9 @@ class _ShoppingReviewPageState extends ConsumerState<ShoppingReviewPage> {
         return;
       }
       setState(() {
+        _recipeItems = {
+          for (final item in plan.items) item.rawIngredientText: item,
+        };
         _draftController = controller;
         _draft = draft;
         _loadingDraft = false;
@@ -143,6 +148,7 @@ class _ShoppingReviewPageState extends ConsumerState<ShoppingReviewPage> {
     final List<ShoppingReviewDraftItem> items =
         draft.items.map((ShoppingReviewDraftItem item) {
       final String existingName = item.name.trim();
+      if (item.purchaseConfirmed && existingName.isNotEmpty) return item;
       final String guessedName = _guessIngredientName(item.ingredientText);
       final bool isLegacyGeneratedName = RegExp(
         r'(?:큰스푼|작은스푼|티스푼|스푼|숟가락|종이컵|컵|모|줄기|단|개|그램|리터|tsp|tbsp|t)$',
@@ -177,25 +183,33 @@ class _ShoppingReviewPageState extends ConsumerState<ShoppingReviewPage> {
       return draft;
     }
 
-    return ShoppingReviewDraft(
-      schemaVersion: draft.schemaVersion,
-      draftId: draft.draftId,
-      sourceRecipeId: draft.sourceRecipeId,
-      createIdempotencyKey: draft.createIdempotencyKey,
-      createdAt: draft.createdAt,
-      updatedAt: DateTime.now().toUtc(),
-      items: List<ShoppingReviewDraftItem>.unmodifiable(items),
-      recipeServings: draft.recipeServings,
-      targetServings: draft.targetServings,
-    );
+    return _replaceItems(draft, items);
   }
 
   String _shoppingNumber(double value) => value == value.roundToDouble()
       ? value.toInt().toString()
-      : value
-          .toStringAsFixed(3)
-          .replaceFirst(RegExp(r'0+$'), '')
-          .replaceFirst(RegExp(r'\.$'), '');
+      : value.toString();
+
+  String _cookingLabel(ShoppingReviewDraftItem item) {
+    final draft = _draft!;
+    final source = _recipeItems[item.ingredientText];
+    final amount = source?.cookingQuantityFor(
+      recipeServings: draft.recipeServings,
+      targetServings: draft.targetServings,
+    );
+    final target = _shoppingNumber(draft.targetServings);
+    final servings = context.tr('인분');
+    final count = servings == '인분' ? '$target$servings' : '$target $servings';
+    final label = '$count ${context.tr('필요량')}';
+    if (amount == null) return '$label · ${context.tr('확인 필요')}';
+
+    // Round for reading only. Never show a tiny positive amount as zero.
+    final rounded = double.parse(amount.toStringAsFixed(3));
+    final display = rounded == 0 ? amount : rounded;
+    final approx = (display - amount).abs() > amount * 1e-12 ? '≈ ' : '';
+    final unit = context.tr(shoppingUnitLabel(source?.unit));
+    return '$label · $approx${_shoppingNumber(display)} $unit';
+  }
 
   void _applyServings() {
     final base = parseUserNumber(_recipeServings.text);
@@ -223,9 +237,10 @@ class _ShoppingReviewPageState extends ConsumerState<ShoppingReviewPage> {
     return IngredientMatcher.normalize(rawIngredientText);
   }
 
-  ShoppingReviewDraft _replaceItems(List<ShoppingReviewDraftItem> items) {
-    final ShoppingReviewDraft draft = _draft!;
-
+  ShoppingReviewDraft _replaceItems(
+    ShoppingReviewDraft draft,
+    List<ShoppingReviewDraftItem> items,
+  ) {
     return ShoppingReviewDraft(
       schemaVersion: draft.schemaVersion,
       draftId: draft.draftId,
@@ -233,6 +248,8 @@ class _ShoppingReviewPageState extends ConsumerState<ShoppingReviewPage> {
       createIdempotencyKey: draft.createIdempotencyKey,
       createdAt: draft.createdAt,
       updatedAt: DateTime.now().toUtc(),
+      recipeServings: draft.recipeServings,
+      targetServings: draft.targetServings,
       items: List<ShoppingReviewDraftItem>.unmodifiable(items),
     );
   }
@@ -244,7 +261,7 @@ class _ShoppingReviewPageState extends ConsumerState<ShoppingReviewPage> {
     items[index] = item;
 
     setState(() {
-      _draft = _replaceItems(items);
+      _draft = _replaceItems(_draft!, items);
     });
 
     _scheduleSave();
@@ -668,11 +685,11 @@ class _ShoppingReviewPageState extends ConsumerState<ShoppingReviewPage> {
     final colorScheme = Theme.of(context).colorScheme;
     final selected = item.selected;
     final quantity = item.quantity;
-    final quantityLabel = quantity == null
-        ? ''
-        : quantity % 1 == 0
-            ? quantity.toInt().toString()
-            : quantity.toString();
+    final purchaseLabel = !selected
+        ? '이번 장보기에서 제외'
+        : quantity == null
+            ? '구매 수량·단위 미입력 · 나중에 입력 가능'
+            : '구매 ${_shoppingNumber(quantity)} ${shoppingUnitLabel(item.unit)}';
 
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
@@ -711,36 +728,32 @@ class _ShoppingReviewPageState extends ConsumerState<ShoppingReviewPage> {
                 fontWeight: FontWeight.w600,
               ),
         ),
-        subtitle: LocalizedText(
-          !selected
-              ? '이번 장보기에서 제외'
-              : item.quantity == null
-                  ? '구매 수량·단위 미입력 · 나중에 입력 가능'
-                  : '구매 $quantityLabel ${shoppingUnitLabel(item.unit)}',
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: selected
-                    ? colorScheme.primary
-                    : colorScheme.onSurfaceVariant,
-                fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+        subtitle: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (selected && _draft!.recipeServings != _draft!.targetServings)
+              LocalizedText(
+                _cookingLabel(item),
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
               ),
+            LocalizedText(
+              purchaseLabel,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: selected
+                        ? colorScheme.primary
+                        : colorScheme.onSurfaceVariant,
+                    fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                  ),
+            ),
+          ],
         ),
         onChanged: _submitting
             ? null
             : (bool? selected) {
-                _updateItem(
-                  index,
-                  ShoppingReviewDraftItem(
-                    localId: item.localId,
-                    ingredientText: item.ingredientText,
-                    name: item.name,
-                    quantityInput: item.quantityInput,
-                    quantity: item.quantity,
-                    unit: item.unit,
-                    selected: selected ?? false,
-                    needsReview: item.needsReview,
-                    purchaseConfirmed: item.purchaseConfirmed,
-                  ),
-                );
+                _updateItem(index, item.copyWith(selected: selected ?? false));
               },
       ),
     );
