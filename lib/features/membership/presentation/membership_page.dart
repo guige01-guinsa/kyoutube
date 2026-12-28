@@ -30,6 +30,7 @@ class _MembershipPageState extends ConsumerState<MembershipPage> {
   MembershipProducts? _products;
   bool _loadingStore = true;
   bool _processing = false;
+  bool _awaitingApproval = false;
   static const _retry = '결제 상태를 확인하지 못했습니다. 다시 결제하지 마시고 잠시 후 구독 복원을 눌러 주세요.';
   Timer? _restoreTimeout;
   int _operation = 0;
@@ -108,6 +109,7 @@ class _MembershipPageState extends ConsumerState<MembershipPage> {
     if (items.isEmpty) {
       // Play emits an empty list when there is nothing to restore.
       if (_restoreTimeout != null) {
+        _awaitingApproval = false;
         _finish('현재 Google Play 계정에서 복원할 수 있는 구독을 찾지 못했습니다.');
       }
       return;
@@ -120,6 +122,7 @@ class _MembershipPageState extends ConsumerState<MembershipPage> {
       _processing = true;
       _message = null;
     });
+    final pending = items.any((item) => item.status == PurchaseStatus.pending);
     String? success;
     String? failure;
     var refresh = false;
@@ -167,11 +170,12 @@ class _MembershipPageState extends ConsumerState<MembershipPage> {
       ref.invalidate(membershipInfoProvider);
       ref.invalidate(membershipFeaturesProvider);
     }
+    _awaitingApproval = pending;
     _finish(success ?? failure ?? _retry);
   }
 
   Future<void> _purchase(String planCode) async {
-    if (_processing) return;
+    if (_processing || _awaitingApproval) return;
     final user = ref.read(authUserProvider).valueOrNull;
     if (user == null) {
       if (mounted) context.go(AppRoutes.login);
@@ -258,7 +262,10 @@ class _MembershipPageState extends ConsumerState<MembershipPage> {
   @override
   Widget build(BuildContext context) {
     ref.listen<String?>(activeAccountIdProvider, (previous, next) {
-      if (previous != next) _finish(null);
+      if (previous != next) {
+        _awaitingApproval = false;
+        _finish(null);
+      }
     });
     final membership = ref.watch(membershipInfoProvider);
     final planPolicies =
@@ -353,6 +360,7 @@ class _MembershipPageState extends ConsumerState<MembershipPage> {
                         enabled: !kIsWeb &&
                             !_loadingStore &&
                             !_processing &&
+                            !_awaitingApproval &&
                             membership.hasValue &&
                             !membership.isLoading &&
                             !membership.hasError &&

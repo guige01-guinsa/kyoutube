@@ -109,6 +109,15 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('결제 승인 대기'), findsOneWidget);
     expect(store.checks, 0);
+    final buttons = tester.widgetList<FilledButton>(find.byType(FilledButton));
+    expect(buttons.length, 2);
+    expect(buttons.every((button) => button.onPressed == null), isTrue);
+    await _restore(tester);
+    expect(store.restores, 1);
+    store.events.add([]);
+    await tester.pumpAndSettle();
+    expect(tester.widgetList<FilledButton>(find.byType(FilledButton))
+        .every((button) => button.onPressed != null), isTrue);
     store.send(PurchaseStatus.purchased);
     store.confirm();
     await tester.pumpAndSettle();

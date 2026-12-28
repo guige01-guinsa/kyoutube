@@ -312,7 +312,7 @@ class MembershipService {
           'productId': purchase.productID,
           'purchaseToken': token,
         },
-      );
+      ).timeout(const Duration(seconds: 30));
       if (_client.auth.currentUser?.id != accountId) return unknown;
       final payload = _payload(response.data);
       if (payload['code'] == 'purchase_account_mismatch') return mismatch;
