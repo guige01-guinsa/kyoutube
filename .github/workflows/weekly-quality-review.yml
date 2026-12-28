@@ -1,6 +1,11 @@
 name: Recipe Scout Weekly Quality Review
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/weekly/**'
+      - '.github/workflows/weekly-quality-review.yml'
   schedule:
     # Monday 07:17 in Korea (UTC+9).
     - cron: '17 22 * * 0'
@@ -30,6 +35,8 @@ jobs:
     outputs:
       code: ${{ steps.live.outputs.code }}
       digest: ${{ steps.live.outputs.digest }}
+      completed: ${{ steps.live.outputs.completed }}
+      partial: ${{ steps.live.outputs.partial }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
@@ -65,6 +72,8 @@ jobs:
       version: ${{ steps.target.outputs.version }}
       mode: ${{ steps.target.outputs.mode }}
       label: ${{ steps.target.outputs.label }}
+      state: ${{ steps.target.outputs.state }}
+      package: ${{ steps.target.outputs.package }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
@@ -76,6 +85,9 @@ jobs:
         id: target
         env:
           GH_TOKEN: ${{ github.token }}
+          PLAY_RESULT: ${{ needs.play.result }}
+          PLAY_COMPLETED: ${{ needs.play.outputs.completed }}
+          PLAY_PARTIAL: ${{ needs.play.outputs.partial }}
           PLAY_CODE: ${{ needs.play.outputs.code }}
           PLAY_DIGEST: ${{ needs.play.outputs.digest }}
           CONFIRMED_CODE: ${{ vars.RECIPE_SCOUT_CONFIRMED_CODE }}
@@ -90,6 +102,8 @@ jobs:
     env:
       REVIEW_SHA: ${{ needs.resolve.outputs.source }}
       REVIEW_CODE: ${{ needs.resolve.outputs.version }}
+      MATCH_STATE: ${{ needs.resolve.outputs.state }}
+      ANDROID_PACKAGE: ${{ needs.resolve.outputs.package }}
       REVIEW_LABEL: ${{ needs.resolve.outputs.label }}
       FLUTTER_SUPPRESS_ANALYTICS: 'true'
       DART_SUPPRESS_ANALYTICS: 'true'
@@ -113,6 +127,11 @@ jobs:
           fi
           python3 - <<'PY'
           import json, os, re
+          from pathlib import Path
+          gradle = Path("android/app/build.gradle.kts").read_text()
+          ids = re.findall(r'(?m)^\s*applicationId\s*=\s*"([^"]+)"\s*$', gradle)
+          if ids != [os.environ["ANDROID_PACKAGE"]]:
+              raise SystemExit("Android application ID mismatch")
           version = json.load(open(".fvmrc"))["flutter"]
           if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version):
               raise SystemExit("Missing pinned Flutter version")
@@ -163,18 +182,27 @@ jobs:
         run: |
           {
             echo "## 레시피 스카우트 ${REVIEW_CODE}번 주간 검사"
-            echo "$REVIEW_LABEL"
+            if [ "$SOURCE" != success ]; then
+              echo "**주의 · 검사 대상 커밋 또는 Android 패키지 확인 실패**"
+            else
+              echo "**$REVIEW_LABEL**"
+            fi
             echo
             echo "검사 대상 $REVIEW_SHA"
             echo
             echo "| 검사 | 결과 |"
             echo "|---|---|"
             echo "| 소스 확인 | $SOURCE |"
-            echo "| 출시 안전장치 테스트 | $GUARD |"
+            echo "| 웹 출시 안전장치 테스트 | $GUARD |"
             echo "| 패키지 잠금 검증 | $DEPS |"
             echo "| 정적 분석 | $ANALYSIS |"
             echo "| Flutter 테스트 | $TESTS |"
-            echo "| 전체 | $RESULT |"
+            echo "| 소스 검사 종합 | $RESULT |"
+            echo
+            if [ "$MATCH_STATE" != match ] || [ "$SOURCE" != success ]; then
+              echo "⚠️ 소스 검사 통과만으로 현재 모든 출시본의 검증을 완료할 수 없습니다."
+            fi
+            echo "실기기 설치와 앱 실행은 이 검사에 포함되지 않습니다."
             echo
             echo "success는 통과, failure는 실패, skipped는 미실행입니다."
           } >> "$GITHUB_STEP_SUMMARY"

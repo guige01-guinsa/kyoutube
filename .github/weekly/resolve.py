@@ -5,6 +5,8 @@ import re
 import urllib.request
 from pathlib import Path
 
+from play import PACKAGE
+
 REPO = "guige01-guinsa/kyoutube"
 GUARD = ".github/workflows/internal-track-release-guard.yml"
 API = "https://api.github.com/repos/" + REPO
@@ -45,9 +47,12 @@ def discover(code, digest, get=github):
                 if job["name"] != "release_guard" or job["conclusion"] != "success":
                     continue
                 log = get(f"/actions/jobs/{int(job['id'])}/logs", log=True)
-                hashes = re.findall(r"(?m)^\S+Z Verified [^\r\n]*com\.kyoutube\.app \S+\+"
-                                    + code + r" SHA256 ([0-9a-fA-F]{64})\s*$", log)
-                if [h.lower() for h in hashes] == [digest] and source in log:
+                evidence = re.findall(
+                    r"(?m)^\S+Z Verified simple preview (\S+) \S+\+([0-9]+) "
+                    r"SHA256 ([0-9a-fA-F]{64})[ \t]*\r?$", log)
+                checkout = re.search(r"(?m)^(?:\S+Z )?" + source + r"\r?$", log)
+                if (checkout and len(evidence) == 1 and evidence[0][:2] == (PACKAGE, code)
+                        and evidence[0][2].lower() == digest):
                     found.add(source)
         if len(runs) < 50:
             break
@@ -80,7 +85,7 @@ def choose(registry, code="", digest="", confirmed="", prior=previous, lookup=di
             if not re.fullmatch(VERSION, code) or not re.fullmatch(HASH, digest):
                 raise ValueError("Invalid Play evidence")
             if code in builds:
-                if builds[code]["sha256"] != digest:
+                if builds[code].get("package") != PACKAGE or builds[code]["sha256"] != digest:
                     raise ValueError("AAB mismatch")
                 source = builds[code]["source"]
             else:
@@ -106,19 +111,86 @@ def choose(registry, code="", digest="", confirmed="", prior=previous, lookup=di
     return key, builds[key]["source"], "baseline"
 
 
+LABELS = {
+    "play": "Google Play 완료 버전과 제작 기록 대조",
+    "confirmed": "수동 출시 확인 기록",
+    "previous": "직전 확인 기록",
+    "baseline": "임시 기준",
+}
+
+
+def validate(registry):
+    builds = registry["builds"]
+    for code, row in builds.items():
+        if not (re.fullmatch(VERSION, code) and row.get("package") == PACKAGE
+                and re.fullmatch(SHA, row["source"]) and re.fullmatch(HASH, row["sha256"])
+                and type(row["run"]) is int and row["run"] > 0):
+            raise ValueError("Invalid Android release record")
+    if str(registry["baseline"]) not in builds:
+        raise ValueError("Missing baseline")
+
+
+def assess(registry, env, prior=previous, lookup=discover):
+    validate(registry)
+    result = env.get("PLAY_RESULT", "skipped")
+    code = env.get("PLAY_CODE", "")
+    digest = env.get("PLAY_DIGEST", "")
+    completed = env.get("PLAY_COMPLETED", "").split(",")
+    partial = env.get("PLAY_PARTIAL", "")
+    valid = (result == "success" and re.fullmatch(VERSION, code)
+             and re.fullmatch(HASH, digest)
+             and all(re.fullmatch(VERSION, v) for v in completed)
+             and int(code) == max(map(int, completed))
+             and (not partial or all(re.fullmatch(VERSION, v) for v in partial.split(","))))
+    target = choose(registry, code if valid else "", digest if valid else "",
+                    env.get("CONFIRMED_CODE", ""), prior, lookup)
+    version, source, mode = target
+    if not re.fullmatch(VERSION, version) or not re.fullmatch(SHA, source):
+        raise ValueError("Invalid target")
+    row = registry["builds"].get(version)
+    if row and row["source"] != source:
+        raise ValueError("Source disagrees with release record")
+    if mode == "play":
+        state = "match"
+        reason = "완료 버전의 AAB와 검사 대상 소스 일치"
+        if len(completed) > 1 or partial:
+            state = "limited"
+            reason = "선택한 완료 버전만 일치 · 다른 배포 버전은 검사 범위 밖"
+    elif not valid:
+        state = "unknown"
+        reason = {"skipped": "Play 조회 미실행", "failure": "Play 조회 실패",
+                  "cancelled": "Play 조회 취소"}.get(result, "Play 증빙 누락 또는 형식 오류")
+    elif code in registry["builds"] and registry["builds"][code]["sha256"] != digest:
+        state, reason = "mismatch", "같은 버전 코드의 AAB 해시 불일치"
+    elif version != code:
+        state, reason = "mismatch", "Play 완료 버전과 검사 대상 버전 불일치"
+    else:
+        state, reason = "unknown", "Play AAB와 소스를 연결할 제작 증빙 부족"
+    label = ("일치" if state == "match" else "주의") + " · " + reason + " · " + LABELS[mode]
+    fields = {"version": version, "source": source, "mode": mode, "label": label,
+              "state": state, "package": PACKAGE}
+    lines = ["## 출시본 대조", label, "", "| 항목 | 결과 |", "|---|---|",
+             f"| Android 패키지 | `{PACKAGE}` |",
+             f"| Play 완료 버전 | {', '.join(completed) if valid else '미확인'} |",
+             f"| 단계적 출시 또는 중단 | {(partial or '없음') if valid else '미확인'} |",
+             f"| 검사 대상 | {version}번 · {LABELS[mode]} |",
+             f"| 검사 대상 커밋 | `{source}` |",
+             f"| Play AAB SHA-256 | {digest if valid else '미확인'} |"]
+    if row:
+        lines += [f"| 검사 대상 AAB SHA-256 | {row['sha256']} |",
+                  f"| 제작 기록 | [실행 {row['run']}](https://github.com/{REPO}/actions/runs/{row['run']}) |"]
+    if state not in {"match", "limited"}:
+        lines += ["", "**출시본과의 일치가 확인되지 않았습니다. 소스 검사 결과만 참고하세요.**"]
+    return fields, "\n".join(lines)
+
+
 if __name__ == "__main__":
     registry = json.loads(Path(__file__).with_name("releases.json").read_text())
-    version, source, mode = choose(registry, os.getenv("PLAY_CODE", ""),
-                                   os.getenv("PLAY_DIGEST", ""), os.getenv("CONFIRMED_CODE", ""))
-    if not re.fullmatch(VERSION, version) or not re.fullmatch(SHA, source):
-        raise SystemExit("Invalid target")
-    label = {"play": "Google Play 전체 출시 및 AAB 일치",
-             "confirmed": "출시 확인 기록 기준 · 현재 Play 상태 미확인",
-             "previous": "직전 확인본 유지 · 현재 Play 상태 미확인",
-             "baseline": "임시 기준 · 정식 출시 여부 미확인"}[mode]
-    summary = f"검사 대상 {version}번 / {source} / {label}"
-    print(summary if mode == "play" else "::warning::" + summary)
+    fields, summary = assess(registry, os.environ)
+    prefix = "" if fields["state"] == "match" else "::warning::"
+    print(prefix + "검사 대상 " + fields["version"] + "번 / " + fields["label"])
     with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as output:
         print(summary, file=output)
     with open(os.environ["GITHUB_OUTPUT"], "a") as output:
-        print(f"version={version}\nsource={source}\nmode={mode}\nlabel={label}", file=output)
+        for key, value in fields.items():
+            print(f"{key}={value}", file=output)
