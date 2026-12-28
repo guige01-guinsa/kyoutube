@@ -14,6 +14,7 @@ import '../../auth/application/auth_providers.dart';
 import '../application/membership_providers.dart';
 import '../data/membership_service.dart';
 import '../domain/membership.dart';
+import '../domain/purchase_verification_result.dart';
 import '../domain/billing_plan.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -29,6 +30,9 @@ class _MembershipPageState extends ConsumerState<MembershipPage> {
   MembershipProducts? _products;
   bool _loadingStore = true;
   bool _processing = false;
+  static const _retry = '결제 상태를 확인하지 못했습니다. 다시 결제하지 마시고 잠시 후 구독 복원을 눌러 주세요.';
+  Timer? _restoreTimeout;
+  int _operation = 0;
   bool _annual = false;
   String? _message;
 
@@ -38,13 +42,16 @@ class _MembershipPageState extends ConsumerState<MembershipPage> {
     final service = ref.read(membershipServiceProvider);
     _purchaseSubscription = service.purchaseUpdates.listen(
       _handlePurchaseUpdates,
-      onError: (_) => _setMessage('Google Play 결제 상태를 확인하지 못했습니다.'),
+      onError: (_) {
+        if (mounted) _finish(_retry);
+      },
     );
     unawaited(_loadProducts());
   }
 
   @override
   void dispose() {
+    _restoreTimeout?.cancel();
     _purchaseSubscription?.cancel();
     super.dispose();
   }
@@ -66,75 +73,111 @@ class _MembershipPageState extends ConsumerState<MembershipPage> {
     }
   }
 
-  Future<void> _handlePurchaseUpdates(
-    List<PurchaseDetails> purchases,
-  ) async {
-    for (final purchase in purchases) {
-      if (!MembershipService.productIds.contains(purchase.productID)) continue;
+  void _finish(String? message) {
+    _operation++;
+    _restoreTimeout?.cancel();
+    _restoreTimeout = null;
+    setState(() {
+      _processing = false;
+      _message = message;
+    });
+  }
+
+  bool _current(int operation, String accountId) =>
+      mounted && operation == _operation &&
+      ref.read(activeAccountIdProvider) == accountId;
+
+  String _confirmedMessage(MembershipInfo info, bool restored) {
+    final pro = BillingPlan.byCode(info.planCode)!.business;
+    if (restored) {
+      return pro
+          ? '레시피 프로 구독이 복원되었습니다.'
+          : '레시피 플러스 구독이 복원되었습니다.';
+    }
+    return pro
+        ? '레시피 프로 구독이 확인되었습니다. 지금부터 유료 기능을 이용할 수 있습니다.'
+        : '레시피 플러스 구독이 확인되었습니다. 지금부터 유료 기능을 이용할 수 있습니다.';
+  }
+
+  Future<void> _handlePurchaseUpdates(List<PurchaseDetails> purchases) async {
+    if (!mounted) return;
+    final accountId = ref.read(activeAccountIdProvider);
+    if (accountId == null) return;
+    final items = purchases.where(
+        (p) => MembershipService.productIds.contains(p.productID)).toList();
+    if (items.isEmpty) {
+      // Play emits an empty list when there is nothing to restore.
+      if (_restoreTimeout != null) {
+        _finish('현재 Google Play 계정에서 복원할 수 있는 구독을 찾지 못했습니다.');
+      }
+      return;
+    }
+
+    final operation = ++_operation;
+    _restoreTimeout?.cancel();
+    _restoreTimeout = null;
+    setState(() {
+      _processing = true;
+      _message = null;
+    });
+    String? success;
+    String? failure;
+    var refresh = false;
+    final seen = <(String, String)>{};
+    for (final purchase in items) {
       if (purchase.status == PurchaseStatus.pending) {
-        if (mounted) {
-          setState(() {
-            _processing = false;
-            _message = '결제 승인 대기 중입니다. Google Play에서 진행 상태를 확인해 주세요.';
-          });
-        }
+        failure ??= '결제 승인 대기 중입니다. Google Play에서 진행 상태를 확인해 주세요.';
         continue;
       }
       if (purchase.status == PurchaseStatus.canceled) {
-        if (mounted) {
-          setState(() {
-            _processing = false;
-            _message = '결제가 취소되었습니다.';
-          });
-        }
+        failure ??= '결제가 취소되었습니다.';
         continue;
       }
       if (purchase.status == PurchaseStatus.error) {
-        if (mounted) {
-          setState(() {
-            _processing = false;
-            _message = purchase.error?.message ?? '결제를 완료하지 못했습니다.';
-          });
-        }
+        failure = _retry;
         continue;
       }
-      if (purchase.status == PurchaseStatus.purchased ||
-          purchase.status == PurchaseStatus.restored) {
-        try {
-          await ref.read(membershipServiceProvider).verifyPurchase(purchase);
-          ref.invalidate(membershipInfoProvider);
-          ref.invalidate(membershipFeaturesProvider);
-          if (mounted) {
-            setState(() {
-              _processing = false;
-              _message = 'Google Play 구독이 확인되었습니다.';
-            });
-          }
-        } on MembershipException catch (error) {
-          if (mounted) {
-            setState(() {
-              _processing = false;
-              _message = error.message;
-            });
-          }
-        } catch (_) {
-          if (mounted) {
-            setState(() {
-              _processing = false;
-              _message = '구독 확인 중 오류가 발생했습니다.';
-            });
-          }
+      if (!seen.add((purchase.productID,
+          purchase.verificationData.serverVerificationData.trim()))) {
+        continue;
+      }
+      try {
+        final result = await ref.read(membershipServiceProvider)
+            .verifyPurchase(purchase, accountId: accountId);
+        if (!_current(operation, accountId)) return;
+        switch (result.outcome) {
+          case PurchaseOutcome.active:
+            refresh = true;
+            success = _confirmedMessage(result.membership!,
+                purchase.status == PurchaseStatus.restored);
+          case PurchaseOutcome.expired:
+            refresh = true;
+            failure ??= '구독 이용 기간이 종료되었습니다. 현재 무료 회원입니다.';
+          case PurchaseOutcome.wrongAccount:
+            failure = '구독을 구매한 계정으로 로그인한 후 다시 복원해 주세요.';
+          case PurchaseOutcome.unconfirmed:
+            failure = _retry;
         }
+      } catch (_) {
+        if (!_current(operation, accountId)) return;
+        failure = _retry;
       }
     }
+    if (refresh) {
+      ref.invalidate(membershipInfoProvider);
+      ref.invalidate(membershipFeaturesProvider);
+    }
+    _finish(success ?? failure ?? _retry);
   }
 
   Future<void> _purchase(String planCode) async {
+    if (_processing) return;
     final user = ref.read(authUserProvider).valueOrNull;
     if (user == null) {
       if (mounted) context.go(AppRoutes.login);
       return;
     }
+    final operation = ++_operation;
     final product = _products?.forPlan(planCode);
     if (product == null) {
       _setMessage('Play Console에서 구독 상품을 활성화한 후 구매할 수 있습니다.');
@@ -165,7 +208,7 @@ class _MembershipPageState extends ConsumerState<MembershipPage> {
                         onPressed: () => Navigator.pop(context, true),
                         child: const LocalizedText('확인'))
                   ]));
-      if (confirmed != true || !mounted) return;
+      if (confirmed != true || !_current(operation, user.id)) return;
     }
     setState(() {
       _processing = true;
@@ -178,41 +221,32 @@ class _MembershipPageState extends ConsumerState<MembershipPage> {
             currentPlanCode: info.isPaid ? info.planCode : null,
           );
     } on MembershipException catch (error) {
-      if (mounted) {
-        ref.invalidate(membershipInfoProvider);
-        ref.invalidate(membershipFeaturesProvider);
-        setState(() {
-          _processing = false;
-          _message = error.message;
-        });
-      }
+      if (!_current(operation, user.id)) return;
+      ref.invalidate(membershipInfoProvider);
+      ref.invalidate(membershipFeaturesProvider);
+      _finish(error.message);
     } catch (_) {
-      if (mounted) {
-        setState(() {
-          _processing = false;
-          _message = 'Google Play 결제 화면을 열지 못했습니다.';
-        });
-      }
+      if (_current(operation, user.id)) _finish(_retry);
     }
   }
 
   Future<void> _restore() async {
-    final user = ref.read(authUserProvider).valueOrNull;
-    if (user == null) return;
+    final accountId = ref.read(activeAccountIdProvider);
+    if (_processing || accountId == null) return;
+    final operation = ++_operation;
     setState(() {
       _processing = true;
       _message = '구독 내역을 확인하고 있습니다.';
     });
+    // The method returning only signals that the store request ended.
+    // The stream delivers the actual purchases, possibly on a later turn.
+    _restoreTimeout = Timer(const Duration(seconds: 30), () {
+      if (_current(operation, accountId)) _finish(_retry);
+    });
     try {
-      await ref.read(membershipServiceProvider).restorePurchases(user.id);
-      if (mounted) setState(() => _processing = false);
+      await ref.read(membershipServiceProvider).restorePurchases(accountId);
     } catch (_) {
-      if (mounted) {
-        setState(() {
-          _processing = false;
-          _message = '구독 복원을 시작하지 못했습니다.';
-        });
-      }
+      if (_current(operation, accountId)) _finish(_retry);
     }
   }
 
@@ -223,6 +257,9 @@ class _MembershipPageState extends ConsumerState<MembershipPage> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<String?>(activeAccountIdProvider, (previous, next) {
+      if (previous != next) _finish(null);
+    });
     final membership = ref.watch(membershipInfoProvider);
     final planPolicies =
         ref.watch(activeMembershipPlanPoliciesProvider).valueOrNull ??

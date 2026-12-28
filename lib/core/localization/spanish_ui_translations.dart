@@ -939,4 +939,12 @@ const spanishUiTranslations = <String, String>{
   "Manage your security and service preferences.": "Administra tu seguridad y las preferencias del servicio.",
   "Account & security": "Cuenta y seguridad",
   "Protect your account with an authenticator app.": "Protege tu cuenta con una aplicación de autenticación.",
+  "We could not verify this purchase. Do not pay again. Try restoring your subscription shortly.": "No pudimos verificar la compra. No vuelvas a pagar. Intenta restaurar la suscripción en unos minutos.",
+  "No subscription was found to restore on this Google Play account.": "No se encontró ninguna suscripción para restaurar en esta cuenta de Google Play.",
+  "Your subscription has expired. You are on the free plan.": "Tu suscripción venció. Ahora tienes el plan gratuito.",
+  "Sign in with the account used for the purchase and restore again.": "Inicia sesión con la cuenta usada para la compra y vuelve a restaurar la suscripción.",
+  "Recipe Plus confirmed. Your paid features are available.": "Se confirmó Recipe Plus. Ya puedes usar las funciones de pago.",
+  "Recipe Pro confirmed. Your paid features are available.": "Se confirmó Recipe Pro. Ya puedes usar las funciones de pago.",
+  "Recipe Plus subscription restored.": "Se restauró la suscripción a Recipe Plus.",
+  "Recipe Pro subscription restored.": "Se restauró la suscripción a Recipe Pro.",
 };

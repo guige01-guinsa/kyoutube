@@ -765,4 +765,12 @@ const koreanUiTranslations = <String, String>{
   "1. 업체 소개와 배송 지역 입력\n2. 취급상품·규격·사진 등록\n3. 내용을 확인하고 회원에게 공개": "1. Add your business and delivery regions\n2. Register products, pack sizes and photos\n3. Review and publish for signed-in members",
   "보안과 서비스 이용 설정을 관리하세요.": "Manage your security and service preferences.",
   "인증 앱으로 계정을 보호합니다.": "Protect your account with an authenticator app.",
+  "결제 상태를 확인하지 못했습니다. 다시 결제하지 마시고 잠시 후 구독 복원을 눌러 주세요.": "We could not verify this purchase. Do not pay again. Try restoring your subscription shortly.",
+  "현재 Google Play 계정에서 복원할 수 있는 구독을 찾지 못했습니다.": "No subscription was found to restore on this Google Play account.",
+  "구독 이용 기간이 종료되었습니다. 현재 무료 회원입니다.": "Your subscription has expired. You are on the free plan.",
+  "구독을 구매한 계정으로 로그인한 후 다시 복원해 주세요.": "Sign in with the account used for the purchase and restore again.",
+  "레시피 플러스 구독이 확인되었습니다. 지금부터 유료 기능을 이용할 수 있습니다.": "Recipe Plus confirmed. Your paid features are available.",
+  "레시피 프로 구독이 확인되었습니다. 지금부터 유료 기능을 이용할 수 있습니다.": "Recipe Pro confirmed. Your paid features are available.",
+  "레시피 플러스 구독이 복원되었습니다.": "Recipe Plus subscription restored.",
+  "레시피 프로 구독이 복원되었습니다.": "Recipe Pro subscription restored.",
 };
