@@ -117,7 +117,7 @@ class ShoppingPlanBuilder {
   );
 
   static final RegExp _uncertainAmount = RegExp(
-    r'약간|적당량|조금|소량|기호에\s*따라|취향껏|×|[xX*]\s*\d|\d\s*[xX*]',
+    r'약간|적당량|조금|소량|기호에\s*따라|취향껏|×|\d\s*[xX*]|[xX*]\s*\d+\s*$',
   );
 
   static _IngredientAmount? _parseAmount(String text) {
@@ -144,10 +144,13 @@ class ShoppingPlanBuilder {
     }
     // Multiple measures on one line can describe alternatives or a pack.
     // Only separate, compatible ingredient rows may be added together.
-    final matches = _amountPattern.allMatches(normalized).iterator;
-    if (!matches.moveNext()) return null;
-    final match = matches.current;
-    if (matches.moveNext()) return null;
+    final matches = _amountPattern.allMatches(normalized).take(2).toList();
+    if (matches.length != 1) return null;
+    final match = matches.single;
+    // Do not interpret the trailing "5g" of "1,5g" or "2컵" of "1 / 2컵"
+    // as the full measure if the notation was not understood.
+    final prefix = normalized.substring(0, match.start);
+    if (RegExp(r'(?:[.,]|[/+\-~]\s*)$').hasMatch(prefix)) return null;
 
     final rawQuantity = match.group(1)!;
     final mixedParts = rawQuantity.trim().split(RegExp(r'\s+'));

@@ -38,6 +38,9 @@ void main() {
       '두부 1팩 (300g)',
       '우유 200ml × 2팩',
       '우유 200ml x 2',
+      '소금 1,5g',
+      '밀가루 1 / 2컵',
+      '쌀 -20g',
       '달걀 10개입',
     ]) {
       final item = ShoppingPlanBuilder.build(

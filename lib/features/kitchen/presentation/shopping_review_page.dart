@@ -283,7 +283,7 @@ class _ShoppingReviewPageState extends ConsumerState<ShoppingReviewPage> {
       } catch (_) {
         if (mounted) {
           setState(() {
-            _error = '초안을 저장하지 못했습니다.';
+            _error = '저장하지 못했습니다. 다시 시도해 주세요.';
           });
         }
       }
@@ -317,7 +317,7 @@ class _ShoppingReviewPageState extends ConsumerState<ShoppingReviewPage> {
     } catch (_) {
       if (mounted) {
         setState(() {
-          _error = '초안을 저장하지 못했습니다.';
+          _error = '저장하지 못했습니다. 다시 시도해 주세요.';
         });
       }
     }

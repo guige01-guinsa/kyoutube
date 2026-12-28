@@ -18,10 +18,12 @@ import 'package:k_youtube/features/recipes/domain/recipe.dart';
 
 class _MemoryStore implements KitchenKeyValueStore {
   final values = <String, String>{};
+  bool failWrites = false;
   @override
   Future<String?> read(String key) async => values[key];
   @override
   Future<void> write(String key, String value) async {
+    if (failWrites) throw const KitchenStorageException('Write failed');
     values[key] = value;
   }
 
@@ -31,12 +33,13 @@ class _MemoryStore implements KitchenKeyValueStore {
   }
 }
 
-Future<void> _openReview(WidgetTester tester, List<String> ingredients) async {
+Future<void> _openReview(WidgetTester tester, List<String> ingredients,
+    {_MemoryStore? storage}) async {
   tester.view.physicalSize = const Size(430, 1550);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
-  final store = ShoppingReviewDraftStore(storage: _MemoryStore());
+  final store = ShoppingReviewDraftStore(storage: storage ?? _MemoryStore());
   final router = GoRouter(routes: [
     GoRoute(
         path: '/',
@@ -155,6 +158,25 @@ void main() {
     await _reopen(tester);
     expect(find.text('4인분 필요량 · 200 ml'), findsOneWidget);
     expect(find.textContaining('0.1~1,000'), findsNothing);
+  });
+
+  testWidgets('failed draft save stays on the page and retry keeps edits',
+      (tester) async {
+    final storage = _MemoryStore();
+    await _openReview(tester, ['우유 100ml', '소금 약간'], storage: storage);
+    storage.failWrites = true;
+    await _applyServings(tester, '4');
+    await tester.tap(find.text('소금 약간'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('나중에 계속'));
+    await tester.pumpAndSettle();
+    expect(find.text('저장하지 못했습니다. 다시 시도해 주세요.'), findsOneWidget);
+    expect(find.text('4인분 필요량 · 200 ml'), findsOneWidget);
+    storage.failWrites = false;
+    await _reopen(tester);
+    expect(find.text('4인분 필요량 · 200 ml'), findsOneWidget);
+    expect(find.text('이번 장보기에서 제외'), findsOneWidget);
+    expect(find.text('저장하지 못했습니다. 다시 시도해 주세요.'), findsNothing);
   });
 
   testWidgets('purchase package conversion leaves cooking source untouched',
