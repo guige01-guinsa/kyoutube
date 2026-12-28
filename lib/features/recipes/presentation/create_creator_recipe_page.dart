@@ -8,8 +8,11 @@ import 'package:k_youtube/core/localization/localized_text.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../../core/config/env.dart';
 import '../../../core/widgets/scout_page.dart';
+import '../application/unified_recipe_providers.dart';
 import '../application/recipe_providers.dart';
+import '../application/recipe_image_service.dart';
 import '../domain/recipe.dart';
 import '../domain/recipe_content_style.dart';
 import 'widgets/advanced_recipe_text_field.dart';
@@ -254,6 +257,7 @@ class _CreateCreatorRecipePageState
   }
 
   Future<void> _submit() async {
+    if (_isSubmitting || _saved) return;
     if (!_formKey.currentState!.validate()) {
       setState(() {
         _showValidationErrors = true;
@@ -269,9 +273,9 @@ class _CreateCreatorRecipePageState
     });
 
     String? uploadedImageUrl;
+    RecipeImageService? imageService;
     try {
       final repository = ref.read(recipeRepositoryProvider);
-      final imageService = ref.read(recipeImageServiceProvider);
       final summary = _summaryController.text.trim().isEmpty
           ? null
           : _summaryController.text.trim();
@@ -295,6 +299,7 @@ class _CreateCreatorRecipePageState
       var imagePath = widget.initialRecipe?.imageUrl;
 
       if (_selectedImageBytes != null) {
+        imageService = ref.read(recipeImageServiceProvider);
         uploadedImageUrl = await imageService.uploadCreatorRecipeImage(
           bytes: _selectedImageBytes!,
           fileExtension: _selectedImageExtension,
@@ -334,12 +339,15 @@ class _CreateCreatorRecipePageState
           (previousImageUrl ?? '').isNotEmpty &&
           previousImageUrl != uploadedImageUrl) {
         unawaited(
-            imageService.deleteCreatorRecipeImageByUrl(previousImageUrl!));
+            imageService!.deleteCreatorRecipeImageByUrl(previousImageUrl!));
       }
 
       if (!mounted) {
         return;
       }
+      ref.invalidate(myUnifiedRecipesProvider);
+      ref.invalidate(creatorRecipesProvider);
+      ref.invalidate(creatorRecipeByIdProvider(savedRecipe.id));
       final result =
           !_isEditMode && widget.returnCreatedRecipeId ? savedRecipe.id : true;
 
@@ -351,15 +359,14 @@ class _CreateCreatorRecipePageState
       await WidgetsBinding.instance.endOfFrame;
       if (mounted) Navigator.of(context).pop(result);
     } catch (error) {
-      if (uploadedImageUrl != null) {
+      if (uploadedImageUrl != null && imageService != null) {
         try {
-          await ref
-              .read(recipeImageServiceProvider)
-              .deleteCreatorRecipeImageByUrl(uploadedImageUrl);
+          await imageService.deleteCreatorRecipeImageByUrl(uploadedImageUrl);
         } catch (_) {
           // Ignore rollback failure and keep the original save error message.
         }
       }
+      if (!mounted) return;
       setState(() {
         _errorMessage = error.toString();
       });
@@ -648,8 +655,8 @@ class _CreateCreatorRecipePageState
                                   child: _selectedImageBytes != null
                                       ? Image.memory(_selectedImageBytes!,
                                           fit: BoxFit.cover)
-                                      : ((widget.initialRecipe?.imageUrl ?? '')
-                                              .isNotEmpty
+                                      : (Env.supabaseUrl.isNotEmpty &&
+                                          (widget.initialRecipe?.imageUrl ?? '').isNotEmpty
                                           ? PrivateRecipeImage(
                                               widget.initialRecipe!.imageUrl!,
                                               fit: BoxFit.cover,

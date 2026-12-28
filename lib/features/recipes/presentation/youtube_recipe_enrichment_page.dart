@@ -86,7 +86,7 @@ class _YoutubeRecipeEnrichmentPageState
 
     RecipeEnrichmentService? enrichmentService;
     try {
-      enrichmentService = RecipeEnrichmentService();
+      enrichmentService = ref.read(recipeEnrichmentFactoryProvider)();
       final suggestion =
           await enrichmentService.createSuggestionFromSelectedYoutubeVideo(
         recipe: widget.recipe,
