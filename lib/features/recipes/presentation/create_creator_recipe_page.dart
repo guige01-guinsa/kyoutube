@@ -273,7 +273,7 @@ class _CreateCreatorRecipePageState
     });
 
     String? uploadedImageUrl;
-    RecipeImageService? imageService;
+    late final RecipeImageService imageService;
     try {
       final repository = ref.read(recipeRepositoryProvider);
       final summary = _summaryController.text.trim().isEmpty
@@ -339,7 +339,7 @@ class _CreateCreatorRecipePageState
           (previousImageUrl ?? '').isNotEmpty &&
           previousImageUrl != uploadedImageUrl) {
         unawaited(
-            imageService!.deleteCreatorRecipeImageByUrl(previousImageUrl!));
+            imageService.deleteCreatorRecipeImageByUrl(previousImageUrl!));
       }
 
       if (!mounted) {
@@ -359,7 +359,7 @@ class _CreateCreatorRecipePageState
       await WidgetsBinding.instance.endOfFrame;
       if (mounted) Navigator.of(context).pop(result);
     } catch (error) {
-      if (uploadedImageUrl != null && imageService != null) {
+      if (uploadedImageUrl != null) {
         try {
           await imageService.deleteCreatorRecipeImageByUrl(uploadedImageUrl);
         } catch (_) {
