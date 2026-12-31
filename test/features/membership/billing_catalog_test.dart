@@ -34,11 +34,11 @@ MembershipProducts fixtureProducts(
                           billingCycleCount: 0,
                           billingPeriod: period == 'annual' ? 'P1Y' : 'P1M',
                           formattedPrice: product == 'recipe_scout_plus'
-                              ? (period == 'annual' ? '₩99,000' : '₩9,900')
-                              : (period == 'annual' ? '₩189,000' : '₩19,000'),
+                              ? (period == 'annual' ? '₩29,000' : '₩2,900')
+                              : (period == 'annual' ? '₩49,000' : '₩4,900'),
                           priceAmountMicros: (product == 'recipe_scout_plus'
-                                  ? (period == 'annual' ? 99000 : 9900)
-                                  : (period == 'annual' ? 189000 : 19000)) *
+                                  ? (period == 'annual' ? 29000 : 2900)
+                                  : (period == 'annual' ? 49000 : 4900)) *
                               1000000,
                           priceCurrencyCode: 'KRW',
                           recurrenceMode: RecurrenceMode.infiniteRecurring)
@@ -47,12 +47,51 @@ MembershipProducts fixtureProducts(
     ]);
 
 void main() {
+  test('switching periods preserves the billing date and tier changes wait', () {
+    final offers = fixtureProducts().offers;
+    expect(offers, hasLength(4));
+    for (final from in offers) {
+      for (final to in offers) {
+        if (from.planCode == to.planCode) {
+          expect(() => MembershipProducts.replacementFor(from, to),
+              throwsA(isA<MembershipException>()));
+          continue;
+        }
+        expect(
+          MembershipProducts.replacementFor(from, to),
+          from.productId == to.productId
+              ? ReplacementMode.withoutProration
+              : ReplacementMode.deferred,
+          reason: '${from.planCode} -> ${to.planCode}',
+        );
+      }
+    }
+  });
   test('base-plan matching never buys first arbitrary annual offer', () {
     final products = fixtureProducts();
-    expect(products.forPlan('plus_monthly')?.price, '₩9,900');
-    expect(products.forPlan('plus_annual')?.price, '₩99,000');
-    expect(products.forPlan('business_monthly')?.price, '₩19,000');
-    expect(products.forPlan('business_annual')?.price, '₩189,000');
+    expect(products.forPlan('plus_monthly')?.price, '₩2,900');
+    expect(products.forPlan('plus_annual')?.price, '₩29,000');
+    expect(products.forPlan('business_monthly')?.price, '₩4,900');
+    expect(products.forPlan('business_annual')?.price, '₩49,000');
+  });
+  test('current subscription shows the full Lite name and billing period', () {
+    expect({for (final plan in BillingPlan.plans) plan.code: plan.periodTitle}, {
+      'plus_monthly': '레시피 플러스 · 월간',
+      'plus_annual': '레시피 플러스 · 연간',
+      'business_monthly': '레시피 프로 · 월간',
+      'business_annual': '레시피 프로 · 연간',
+    });
+  });
+  test('Lite Pro preserves monthly and annual checkout identities', () {
+    final products = fixtureProducts();
+    for (final period in ['monthly', 'annual']) {
+      final code = 'business_$period';
+      final plan = BillingPlan.byCode(code)!;
+      expect(plan.title, '레시피 프로');
+      expect([plan.ai, plan.video], [100, 20]);
+      expect(products.forPlan(code)?.id, 'recipe_scout_business');
+      expect(products.forPlan('plus_$period')?.id, 'recipe_scout_plus');
+    }
   });
   test('missing monthly plan never falls back to annual', () {
     expect(fixtureProducts(annualOnly: true).forPlan('plus_monthly'), isNull);
@@ -82,8 +121,8 @@ void main() {
     for (final tier in ['plus', 'business']) {
       final month = BillingPlan.byCode('${tier}_monthly')!;
       final year = BillingPlan.byCode('${tier}_annual')!;
-      expect([month.ai, month.video, month.suppliers, month.requests],
-          [year.ai, year.video, year.suppliers, year.requests]);
+      expect([month.title, month.ai, month.video],
+          [year.title, year.ai, year.video]);
     }
   });
 }

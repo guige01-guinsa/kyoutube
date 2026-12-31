@@ -2,6 +2,7 @@ import '../../auth/application/auth_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'recipe_image_service.dart';
+import 'recipe_enrichment_service.dart';
 import '../data/recipe_repository.dart';
 import '../data/supabase_recipe_repository.dart';
 import '../domain/recipe.dart';
@@ -37,6 +38,11 @@ final recipeRepositoryProvider = Provider<RecipeRepository>(
     ref.onDispose(repository.close);
     return repository;
   },
+);
+
+// Each generation owns a fresh service and closes it in its finally block.
+final recipeEnrichmentFactoryProvider = Provider<RecipeEnrichmentService Function()>(
+  (ref) => () => RecipeEnrichmentService(),
 );
 
 final recipeImageServiceProvider = Provider<RecipeImageService>(

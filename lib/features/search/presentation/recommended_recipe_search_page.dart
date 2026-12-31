@@ -80,7 +80,10 @@ class _RecommendedRecipeSearchPageState
   }
 
   Future<void> _openLoginAndRefresh() async {
-    await context.push(loginFor(GoRouterState.of(context).uri.toString(), resume: true));
+    // A second search changes the results without replacing the route.
+    final query = _result?.query ?? _queryController.text.trim();
+    final location = Uri(path: '/search', queryParameters: {'q': query});
+    await context.push(loginFor(location.toString(), resume: true));
     if (mounted) {
       await _search();
     }
@@ -219,7 +222,7 @@ class _RecommendedRecipeSearchPageState
     } catch (error) {
       if (!mounted) return;
       if (error.toString().contains('로그인이 필요합니다')) {
-        await context.push(loginFor(GoRouterState.of(context).uri.toString(), resume: true));
+        await _openLoginAndRefresh();
         return;
       }
       _showMessage('검색 제외 레시피에 추가하지 못했습니다.');

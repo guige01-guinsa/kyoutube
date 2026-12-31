@@ -80,7 +80,10 @@ def previous(get=github):
 
 def choose(registry, code="", digest="", confirmed="", prior=previous, lookup=discover):
     builds = registry["builds"]
-    if code or digest:
+    # Owner-confirmed sources do not constitute bundle evidence. Do not look up
+    # old build logs or infer a digest for these releases.
+    confirmed_sources = registry.get("confirmed_sources", {})
+    if (code or digest) and code not in confirmed_sources:
         try:
             if not re.fullmatch(VERSION, code) or not re.fullmatch(HASH, digest):
                 raise ValueError("Invalid Play evidence")
@@ -100,20 +103,27 @@ def choose(registry, code="", digest="", confirmed="", prior=previous, lookup=di
     except Exception as exc:
         print(f"::warning::Review history unavailable ({type(exc).__name__})")
         last = None
+    records = {**builds, **confirmed_sources}
+    key = str(registry["baseline"])
     manual = confirmed or str(registry.get("confirmed") or "")
-    if manual and manual not in builds:
+    if manual and manual not in records:
         print("::warning::Missing release record for confirmed version")
-    if manual in builds and (not last or int(manual) >= int(last[0])):
-        return manual, builds[manual]["source"], "confirmed"
+        manual = ""
+    if key in confirmed_sources and (not manual or int(key) > int(manual)):
+        manual = key
+    if manual and (not last or int(manual) >= int(last[0])):
+        source = records[manual]["source"]
+        if last and last[0] == manual and last[1] != source:
+            raise ValueError("Previous source conflicts with confirmed release")
+        return manual, source, "confirmed"
     if last:
         return last[0], last[1], "previous"
-    key = str(registry["baseline"])
     return key, builds[key]["source"], "baseline"
 
 
 LABELS = {
     "play": "Google Play 완료 버전과 제작 기록 대조",
-    "confirmed": "수동 출시 확인 기록",
+    "confirmed": "사용자 확인 · 자동 대조 미확인",
     "previous": "직전 확인 기록",
     "baseline": "임시 기준",
 }
@@ -126,7 +136,13 @@ def validate(registry):
                 and re.fullmatch(SHA, row["source"]) and re.fullmatch(HASH, row["sha256"])
                 and type(row["run"]) is int and row["run"] > 0):
             raise ValueError("Invalid Android release record")
-    if str(registry["baseline"]) not in builds:
+    confirmed_sources = registry.get("confirmed_sources", {})
+    for code, row in confirmed_sources.items():
+        if not (re.fullmatch(VERSION, code) and code not in builds
+                and set(row) == {"package", "source"} and row["package"] == PACKAGE
+                and isinstance(row["source"], str) and re.fullmatch(SHA, row["source"])):
+            raise ValueError("Invalid user-confirmed source")
+    if str(registry["baseline"]) not in builds.keys() | confirmed_sources.keys():
         raise ValueError("Missing baseline")
 
 
@@ -148,7 +164,9 @@ def assess(registry, env, prior=previous, lookup=discover):
     if not re.fullmatch(VERSION, version) or not re.fullmatch(SHA, source):
         raise ValueError("Invalid target")
     row = registry["builds"].get(version)
-    if row and row["source"] != source:
+    confirmed_sources = registry.get("confirmed_sources", {})
+    record = row or confirmed_sources.get(version)
+    if record and record["source"] != source:
         raise ValueError("Source disagrees with release record")
     if mode == "play":
         state = "match"
@@ -156,6 +174,9 @@ def assess(registry, env, prior=previous, lookup=discover):
         if len(completed) > 1 or partial:
             state = "limited"
             reason = "선택한 완료 버전만 일치 · 다른 배포 버전은 검사 범위 밖"
+        if str(registry["baseline"]) in confirmed_sources and int(version) < int(registry["baseline"]):
+            state = "limited"
+            reason = f"Play 완료 버전이 사용자 확인 기준 {registry['baseline']}번보다 낮아 확인 필요"
     elif not valid:
         state = "unknown"
         reason = {"skipped": "Play 조회 미실행", "failure": "Play 조회 실패",
@@ -164,6 +185,8 @@ def assess(registry, env, prior=previous, lookup=discover):
         state, reason = "mismatch", "같은 버전 코드의 AAB 해시 불일치"
     elif version != code:
         state, reason = "mismatch", "Play 완료 버전과 검사 대상 버전 불일치"
+    elif version in confirmed_sources:
+        state, reason = "unknown", "Play 완료 버전 번호만 일치"
     else:
         state, reason = "unknown", "Play AAB와 소스를 연결할 제작 증빙 부족"
     label = ("일치" if state == "match" else "주의") + " · " + reason + " · " + LABELS[mode]
@@ -179,6 +202,8 @@ def assess(registry, env, prior=previous, lookup=discover):
     if row:
         lines += [f"| 검사 대상 AAB SHA-256 | {row['sha256']} |",
                   f"| 제작 기록 | [실행 {row['run']}](https://github.com/{REPO}/actions/runs/{row['run']}) |"]
+    if version in confirmed_sources:
+        lines.append("| 소스 선정 근거 | 사용자 정식 출시 확인 · 기존 빌드 파일 재대조 생략 |")
     if state not in {"match", "limited"}:
         lines += ["", "**출시본과의 일치가 확인되지 않았습니다. 소스 검사 결과만 참고하세요.**"]
     return fields, "\n".join(lines)

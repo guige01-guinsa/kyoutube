@@ -1,6 +1,11 @@
 name: Recipe Scout Weekly Quality Review
 
 on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/weekly/**'
+      - '.github/workflows/weekly-quality-review.yml'
   push:
     branches: [main]
     paths:
@@ -14,13 +19,30 @@ permissions:
   contents: read
 
 concurrency:
-  group: recipe-scout-weekly-quality
+  group: recipe-scout-weekly-quality-${{ github.event.pull_request.number || 'main' }}
   cancel-in-progress: false
 
 jobs:
-  play:
-    # Off unless a dedicated federated identity and no-cost use are confirmed.
+  selection-tests:
     if: >-
+      github.event_name == 'pull_request' &&
+      github.repository == 'guige01-guinsa/kyoutube' &&
+      github.event.repository.visibility == 'public'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/weekly
+      - name: 주간 검사 대상 선택 규칙 확인
+        run: python3 -m unittest discover -s .github/weekly -p 'test_*.py' -v
+
+  play:
+    # Configuration pushes test source selection without touching Google Play.
+    # Scheduled queries still require a dedicated identity and confirmed no-cost use.
+    if: >-
+      github.event_name == 'schedule' &&
       github.repository == 'guige01-guinsa/kyoutube' &&
       github.event.repository.visibility == 'public' &&
       github.ref == 'refs/heads/main' &&
@@ -60,7 +82,8 @@ jobs:
   resolve:
     needs: play
     if: >-
-      !cancelled() && github.repository == 'guige01-guinsa/kyoutube' &&
+      !cancelled() && github.event_name != 'pull_request' &&
+      github.repository == 'guige01-guinsa/kyoutube' &&
       github.event.repository.visibility == 'public' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 4
@@ -121,9 +144,16 @@ jobs:
           test "$(git rev-parse HEAD)" = "$REVIEW_SHA"
           test -f pubspec.yaml
           test -n "$(find test -name '*_test.dart' -print -quit)"
-          if [ "$REVIEW_CODE" = 109 ]; then
+          if [ "$REVIEW_CODE" = 109 ] || [ "$REVIEW_CODE" = 111 ]; then
             test -f test/herb_home_page_test.dart
             test -f test/lite_scout_test.dart
+          fi
+          if [ "$REVIEW_CODE" = 111 ]; then
+            test -s test/features/membership/membership_verification_test.dart
+            test -s test/features/membership/membership_restore_test.dart
+            test -s test/features/recipes/youtube_recipe_flow_test.dart
+            test -s test/features/kitchen/presentation/shopping_review_page_test.dart
+            test -s test/features/ingredient_search/domain/shopping_plan_test.dart
           fi
           python3 - <<'PY'
           import json, os, re

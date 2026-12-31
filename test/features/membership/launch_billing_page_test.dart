@@ -19,7 +19,8 @@ import 'membership_features_test.dart' show account;
 void main() {
   setUpAll(() async {
     await (FontLoader('Roboto')
-          ..addFont(rootBundle.load('assets/fonts/NanumGothic-Regular.ttf')))
+          ..addFont(File('assets/fonts/NanumGothic-Regular.ttf')
+              .readAsBytes().then((data) => ByteData.sublistView(data))))
         .load();
     await (FontLoader('MaterialIcons')
           ..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf')))
@@ -71,10 +72,16 @@ void main() {
                   RepaintBoundary(key: boundary, child: child!),
               home: const MembershipPage())));
       await tester.pumpAndSettle();
+      expect(
+          find.text(en ? 'Usage limits are currently unavailable.' : '한도 정보를 불러오지 못했습니다.',
+              skipOffstage: false),
+          findsOneWidget);
       final annual = find.text(en ? 'Annual' : '연간');
       await tester.scrollUntilVisible(annual, 250,
           scrollable: find.byType(Scrollable).first);
       await tester.pumpAndSettle();
+      expect(find.text('₩2,900'), findsOneWidget);
+      expect(find.text('₩4,900'), findsOneWidget);
       await tester.tap(annual);
       await tester.pumpAndSettle();
       expect(
@@ -82,8 +89,10 @@ void main() {
               .widget<SegmentedButton<bool>>(find.byType(SegmentedButton<bool>))
               .selected,
           {true});
-      expect(find.text('₩99,000'), findsOneWidget);
-      expect(find.text('₩189,000'), findsOneWidget);
+      expect(find.text(en ? 'Recipe Pro' : '레시피 프로'), findsWidgets);
+      expect(find.text(en ? 'Chef Business' : '셰프 비즈니스'), findsNothing);
+      expect(find.text('₩29,000'), findsOneWidget);
+      expect(find.text('₩49,000'), findsOneWidget);
       final out = Platform.environment['BILLING_PREVIEW_DIR'];
       if (out != null) {
         await tester.runAsync(() async {

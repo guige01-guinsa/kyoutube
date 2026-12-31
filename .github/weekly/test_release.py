@@ -6,7 +6,10 @@ from unittest.mock import Mock
 from play import production, query, snapshot
 from resolve import choose, previous, discover, assess
 
-DB = json.loads(Path(__file__).with_name("releases.json").read_text())
+REGISTRY = json.loads(Path(__file__).with_name("releases.json").read_text())
+# Keep the original hash-backed, pre-111 cases reproducible as the live registry changes.
+DB = {"baseline": 109, "confirmed": None,
+      "builds": {k: REGISTRY["builds"][k] for k in ("107", "108", "109")}}
 V = DB["builds"]["109"]
 A = "a" * 40
 D = "b" * 64
@@ -168,3 +171,94 @@ class Selection(unittest.TestCase):
     def test_history_source_conflict_stops_review(self):
         with self.assertRaises(ValueError):
             assess(DB, {}, prior=lambda: ("109", A, "previous"))
+
+
+class ConfirmedSource(unittest.TestCase):
+    source = "09dae6616a767adca2eaef24080b73207bf63643"
+
+    def setUp(self):
+        # Simulated lookup failures must not annotate the real workflow run.
+        silent = unittest.mock.patch("builtins.print")
+        silent.start()
+        self.addCleanup(silent.stop)
+
+    def report(self, env=None, last=None, registry=REGISTRY):
+        lookup = Mock(side_effect=AssertionError("unexpected build lookup"))
+        result = assess(registry, env or {}, prior=lambda: last, lookup=lookup)
+        lookup.assert_not_called()
+        return result
+
+    def test_no_play_selects_the_approved_source_without_bundle_evidence(self):
+        self.assertEqual(REGISTRY["baseline"], 111)
+        for status in ("skipped", "cancelled", "failure"):
+            with self.subTest(status=status):
+                fields, summary = self.report({"PLAY_RESULT": status})
+                self.assertEqual((fields["version"], fields["source"]), ("111", self.source))
+                self.assertEqual((fields["mode"], fields["state"]), ("confirmed", "unknown"))
+                self.assertIn("사용자 확인 · 자동 대조 미확인", fields["label"])
+                self.assertNotIn("검사 대상 AAB SHA-256", summary)
+                self.assertNotIn("제작 기록", summary)
+
+    def test_old_history_and_stale_or_unknown_variable_do_not_downgrade(self):
+        for code in ("", "109", "111", "999"):
+            fields, _ = self.report({"CONFIRMED_CODE": code}, ("109", V["source"], "play"))
+            self.assertEqual((fields["version"], fields["source"]), ("111", self.source))
+
+    def test_history_unavailable_still_uses_confirmed_source(self):
+        fields, _ = assess(REGISTRY, {}, prior=Mock(side_effect=OSError))
+        self.assertEqual((fields["source"], fields["state"]), (self.source, "unknown"))
+
+    def test_newer_previous_version_takes_precedence(self):
+        fields, _ = self.report(last=("112", A, "play"))
+        self.assertEqual((fields["version"], fields["mode"], fields["source"]),
+                         ("112", "previous", A))
+
+    def test_conflicting_history_for_same_version_stops_review(self):
+        with self.assertRaisesRegex(ValueError, "conflicts"):
+            self.report(last=("111", A, "previous"))
+
+    def test_repeat_review_does_not_upgrade_confirmation_to_automatic(self):
+        fields, _ = self.report(last=("111", self.source, "confirmed"))
+        self.assertEqual((fields["mode"], fields["state"]), ("confirmed", "unknown"))
+
+    def test_old_digest_mismatch_remains_visible_on_new_baseline(self):
+        fields, summary = self.report(dict(PLAY_RESULT="success", PLAY_CODE="109",
+                                           PLAY_COMPLETED="109", PLAY_DIGEST=D))
+        self.assertEqual((fields["version"], fields["state"]), ("111", "mismatch"))
+        self.assertIn("해시 불일치", summary)
+
+    def test_same_version_number_does_not_verify_the_bundle(self):
+        fields, summary = self.report(dict(PLAY_RESULT="success", PLAY_CODE="111",
+                                           PLAY_COMPLETED="111", PLAY_DIGEST=D))
+        self.assertEqual((fields["source"], fields["state"]), (self.source, "unknown"))
+        self.assertIn("버전 번호만 일치", summary)
+
+    def test_older_live_release_is_flagged_even_when_verified(self):
+        fields, summary = self.report(dict(PLAY_RESULT="success", PLAY_CODE="109",
+                                           PLAY_COMPLETED="109", PLAY_DIGEST=V["sha256"]))
+        self.assertEqual((fields["version"], fields["state"]), ("109", "limited"))
+        self.assertIn("사용자 확인 기준 111번", summary)
+
+    def test_newer_verified_live_source_wins(self):
+        fields, _ = assess(REGISTRY, dict(PLAY_RESULT="success", PLAY_CODE="112",
+                                          PLAY_COMPLETED="112", PLAY_DIGEST=D),
+                           prior=lambda: None, lookup=lambda code, digest: A)
+        self.assertEqual((fields["version"], fields["mode"], fields["state"]),
+                         ("112", "play", "match"))
+
+    def test_unknown_new_version_cannot_be_marked_as_confirmed(self):
+        fields, summary = assess(REGISTRY, dict(PLAY_RESULT="success", PLAY_CODE="112",
+                                                PLAY_COMPLETED="112", PLAY_DIGEST=D),
+                                 prior=lambda: None, lookup=Mock(side_effect=OSError))
+        self.assertEqual((fields["version"], fields["state"]), ("111", "mismatch"))
+        self.assertIn("112", summary)
+
+    def test_invalid_or_ambiguous_confirmations_are_rejected(self):
+        row = REGISTRY["confirmed_sources"]["111"]
+        for override in ({"package": "invalid"}, {"source": "09dae66"}, {"sha256": D}):
+            with self.assertRaises(ValueError):
+                self.report(registry=dict(REGISTRY, confirmed_sources={"111": dict(row, **override)}))
+        with self.assertRaises(ValueError):
+            self.report(registry=dict(REGISTRY, builds={**REGISTRY["builds"], "111": V}))
+        with self.assertRaises(ValueError):
+            self.report(registry=dict(REGISTRY, confirmed_sources={}))
