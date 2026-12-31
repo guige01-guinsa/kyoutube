@@ -7,6 +7,7 @@ import 'package:in_app_purchase_android/billing_client_wrappers.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../domain/membership.dart';
+import '../domain/purchase_verification_result.dart';
 import '../domain/billing_plan.dart';
 
 class MembershipException implements Exception {
@@ -33,6 +34,16 @@ class MembershipProducts {
   final List<String> notFoundIds;
   final String? errorMessage;
   final List<BillingOffer> offers;
+
+  // Auto-renewing base plans of one Play product cannot use deferred.
+  // Preserve the billing date and never request an immediate full charge.
+  static ReplacementMode replacementFor(BillingOffer from, BillingOffer to) {
+    if (from.productId != to.productId) return ReplacementMode.deferred;
+    if (from.basePlanId == to.basePlanId) {
+      throw const MembershipException('현재 구매할 수 없는 상품입니다.');
+    }
+    return ReplacementMode.withoutProration;
+  }
 
   ProductDetails? forPlan(String code) {
     final offer = offers.where((o) => o.planCode == code).firstOrNull;
@@ -209,10 +220,12 @@ class MembershipService {
     }
     if (current == null) {
       for (final purchase in appPurchases) {
-        final verified = await verifyPurchase(purchase);
-        if (verified.isPaid) {
-          throw const MembershipException('회원 정보가 변경되었습니다. 새로고침 후 다시 선택해 주세요.');
+        final verified = await verifyPurchase(purchase, accountId: applicationUserName);
+        if (verified.outcome == PurchaseOutcome.expired) continue;
+        if (!verified.confirmed) {
+          throw const MembershipException('구독 복원 후 다시 시도해 주세요.');
         }
+        throw const MembershipException('회원 정보가 변경되었습니다. 새로고침 후 다시 선택해 주세요.');
       }
     }
     ChangeSubscriptionParam? change;
@@ -225,15 +238,17 @@ class MembershipService {
       GooglePlayPurchaseDetails? old;
       for (final purchase in past.pastPurchases
           .where((p) => p.productID == oldOffer.productId)) {
-        final verified = await verifyPurchase(purchase, requireCurrent: true);
-        if (verified.planCode == current) {
+        final verified = await verifyPurchase(purchase, accountId: applicationUserName);
+        if (verified.confirmed && verified.membership?.planCode == current) {
           old = purchase;
           break;
         }
       }
       if (old == null) throw const MembershipException('구독 복원 후 다시 시도해 주세요.');
       change = ChangeSubscriptionParam(
-          oldPurchaseDetails: old, replacementMode: ReplacementMode.deferred);
+        oldPurchaseDetails: old,
+        replacementMode: MembershipProducts.replacementFor(oldOffer, selected),
+      );
     }
     if (_client.auth.currentUser?.id != applicationUserName) {
       throw const MembershipException('로그인이 필요합니다.');
@@ -256,116 +271,68 @@ class MembershipService {
     );
   }
 
-  Future<MembershipInfo> verifyPurchase(PurchaseDetails purchase,
-      {bool requireCurrent = false}) async {
-    if (!productIds.contains(purchase.productID)) {
-      throw const MembershipException('지원하지 않는 구독 상품입니다.');
-    }
-    if (purchase.status != PurchaseStatus.purchased &&
-        purchase.status != PurchaseStatus.restored) {
-      throw const MembershipException('아직 결제가 완료되지 않았습니다.');
-    }
-    final token = purchase.verificationData.serverVerificationData.trim();
-    if (token.isEmpty) {
-      throw const MembershipException('Google Play 구매 토큰이 없습니다.');
-    }
-    final response = await _client.functions.invoke(
-      'membership',
-      body: <String, dynamic>{
-        'action': 'verify_google_play',
-        'productId': purchase.productID,
-        'purchaseToken': token,
-      },
-    );
-    final payload = _payload(response.data);
-    if (response.status < 200 ||
-        response.status >= 300 ||
-        payload['status'] != 'ok') {
-      throw MembershipException(
-        payload['message'] as String? ?? '구독을 확인하지 못했습니다.',
-        code: payload['code'] as String?,
-      );
-    }
-    final data = payload['data'];
-    if (data is! Map) {
-      throw const MembershipException('구독 확인 결과가 올바르지 않습니다.');
-    }
-    if (requireCurrent &&
-        (payload['verification'] as Map?)?['currentPurchase'] != true) {
-      throw const MembershipException('구독 복원 후 다시 시도해 주세요.');
-    }
-    if (purchase.pendingCompletePurchase) {
-      await _inAppPurchase.completePurchase(purchase);
-    }
-    return MembershipInfo.fromJson(Map<String, dynamic>.from(data));
-  }
+  // Coalesce only concurrent deliveries. A later restore must recheck Play.
+  final _verifying = <(String, String, String), Future<PurchaseVerificationResult>>{};
 
-  Future<List<ManagedMembership>> listManagedMemberships() async {
-    final rows = await _client.rpc<List<dynamic>>('admin_list_memberships');
-    return rows
-        .whereType<Map>()
-        .map((row) => ManagedMembership.fromJson(
-              Map<String, dynamic>.from(row),
-            ))
-        .toList(growable: false);
-  }
-
-  Future<List<SubscriptionDiscountCampaign>>
-      listActiveDiscountCampaigns() async {
-    final rows = await _client
-        .rpc<List<dynamic>>('get_active_subscription_discount_campaigns');
-    return rows
-        .whereType<Map>()
-        .map((row) => SubscriptionDiscountCampaign.fromJson(
-              Map<String, dynamic>.from(row),
-            ))
-        .toList(growable: false);
-  }
-
-  Future<List<SubscriptionDiscountCampaign>>
-      listManagedDiscountCampaigns() async {
-    final rows = await _client
-        .rpc<List<dynamic>>('admin_list_subscription_discount_campaigns');
-    return rows
-        .whereType<Map>()
-        .map((row) => SubscriptionDiscountCampaign.fromJson(
-              Map<String, dynamic>.from(row),
-            ))
-        .toList(growable: false);
-  }
-
-  Future<void> saveDiscountCampaign({
-    String? id,
-    required String name,
-    required String headlineKo,
-    required String headlineEn,
-    required String planCode,
-    required String googlePlayOfferId,
-    required DateTime startsAt,
-    required DateTime endsAt,
-    required bool isActive,
+  Future<PurchaseVerificationResult> verifyPurchase(
+    PurchaseDetails purchase, {
+    required String accountId,
   }) async {
-    await _client.rpc<void>(
-      'admin_upsert_subscription_discount_campaign',
-      params: <String, dynamic>{
-        'p_id': id,
-        'p_name': name,
-        'p_headline_ko': headlineKo,
-        'p_headline_en': headlineEn,
-        'p_plan_code': planCode,
-        'p_google_play_offer_id': googlePlayOfferId,
-        'p_starts_at': startsAt.toUtc().toIso8601String(),
-        'p_ends_at': endsAt.toUtc().toIso8601String(),
-        'p_is_active': isActive,
-      },
-    );
+    final token = purchase.verificationData.serverVerificationData.trim();
+    if (token.isEmpty || !productIds.contains(purchase.productID) ||
+        (purchase.status != PurchaseStatus.purchased &&
+            purchase.status != PurchaseStatus.restored) ||
+        accountId != _client.auth.currentUser?.id) {
+      return const PurchaseVerificationResult(PurchaseOutcome.unconfirmed);
+    }
+    final key = (accountId, purchase.productID, token);
+    final existing = _verifying[key];
+    if (existing != null) return existing;
+    final request = _verify(purchase, accountId, token);
+    _verifying[key] = request;
+    try {
+      return await request;
+    } finally {
+      _verifying.remove(key);
+    }
   }
 
-  Future<void> deleteDiscountCampaign(String id) async {
-    await _client.rpc<void>(
-      'admin_delete_subscription_discount_campaign',
-      params: <String, dynamic>{'p_id': id},
-    );
+  Future<PurchaseVerificationResult> _verify(
+    PurchaseDetails purchase,
+    String accountId,
+    String token,
+  ) async {
+    const unknown = PurchaseVerificationResult(PurchaseOutcome.unconfirmed);
+    const mismatch = PurchaseVerificationResult(PurchaseOutcome.wrongAccount);
+    try {
+      final response = await _client.functions.invoke(
+        'membership',
+        body: <String, dynamic>{
+          'action': 'verify_google_play',
+          'productId': purchase.productID,
+          'purchaseToken': token,
+        },
+      ).timeout(const Duration(seconds: 30));
+      if (_client.auth.currentUser?.id != accountId) return unknown;
+      final payload = _payload(response.data);
+      if (payload['code'] == 'purchase_account_mismatch') return mismatch;
+      if (response.status < 200 || response.status >= 300) return unknown;
+      final result = PurchaseVerificationResult.fromResponse(
+        payload,
+        accountId: accountId,
+        productId: purchase.productID,
+      );
+      if (result.confirmed && purchase.pendingCompletePurchase) {
+        await _inAppPurchase.completePurchase(purchase);
+      }
+      return _client.auth.currentUser?.id == accountId ? result : unknown;
+    } on FunctionException catch (error) {
+      final details = error.details;
+      if (details is Map && details['code'] == 'purchase_account_mismatch') {
+        return mismatch;
+      }
+      return unknown;
+    }
   }
 
   Future<List<MembershipPlanPolicy>> listActivePlanPolicies() async {
@@ -380,62 +347,6 @@ class MembershipService {
               Map<String, dynamic>.from(row),
             ))
         .toList(growable: false);
-  }
-
-  Future<List<MembershipPlanPolicy>> listManagedPlanPolicies() async {
-    final rows =
-        await _client.rpc<List<dynamic>>('admin_list_membership_plan_policies');
-    return rows
-        .whereType<Map>()
-        .map((row) => MembershipPlanPolicy.fromJson(
-              Map<String, dynamic>.from(row),
-            ))
-        .toList(growable: false);
-  }
-
-  Future<YoutubeDraftSuccessStats> fetchYoutubeDraftSuccessStats({
-    int days = 30,
-  }) async {
-    final rows = await _client.rpc<List<dynamic>>(
-      'admin_get_youtube_draft_success_stats',
-      params: <String, dynamic>{'p_days': days},
-    );
-    final row = rows.whereType<Map>().firstOrNull;
-    return YoutubeDraftSuccessStats.fromJson(
-      row == null ? const <String, dynamic>{} : Map<String, dynamic>.from(row),
-    );
-  }
-
-  Future<void> updatePlanPolicy(MembershipPlanPolicy policy) async {
-    await _client.rpc<void>(
-      'admin_update_membership_plan_policy',
-      params: <String, dynamic>{
-        'p_plan_code': policy.code,
-        'p_price_krw': policy.priceKrw,
-        'p_recipe_model': policy.recipeModel,
-        'p_daily_ai_limit': policy.dailyLimit,
-        'p_weekly_ai_limit': policy.weeklyLimit,
-        'p_monthly_ai_limit': policy.monthlyLimit,
-        'p_is_active': policy.isActive,
-      },
-    );
-  }
-
-  Future<void> setManagedMembership({
-    required String userId,
-    required String planCode,
-  }) async {
-    DateTime? validUntil;
-    if (BillingPlan.byCode(planCode)?.annual == false) {
-      validUntil = DateTime.now().toUtc().add(const Duration(days: 31));
-    } else if (BillingPlan.byCode(planCode)?.annual == true) {
-      validUntil = DateTime.now().toUtc().add(const Duration(days: 366));
-    }
-    await _client.rpc<void>('admin_set_membership', params: <String, dynamic>{
-      'p_user_id': userId,
-      'p_plan_code': planCode,
-      'p_valid_until': validUntil?.toIso8601String(),
-    });
   }
 
   Map<String, dynamic> _payload(Object? data) {

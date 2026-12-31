@@ -131,9 +131,10 @@ class ShoppingReviewDraftStore {
           )) {
         return previous;
       }
-      final remaining = previous?.sourceRecipeId == sourceRecipeId
-          ? List<ShoppingReviewDraftItem>.of(previous!.items)
-          : <ShoppingReviewDraftItem>[];
+      final sameRecipe =
+          previous?.sourceRecipeId == sourceRecipeId ? previous : null;
+      final remaining = List<ShoppingReviewDraftItem>.of(
+          sameRecipe?.items ?? const <ShoppingReviewDraftItem>[]);
       final refreshedItems = initialItems.map((fresh) {
         final index = remaining.indexWhere(
           (old) => old.ingredientText == fresh.ingredientText,
@@ -163,6 +164,8 @@ class ShoppingReviewDraftStore {
         createIdempotencyKey: _uuid.v4(),
         createdAt: now,
         updatedAt: now,
+        recipeServings: sameRecipe?.recipeServings ?? 1,
+        targetServings: sameRecipe?.targetServings ?? 1,
         items: List.unmodifiable(refreshedItems),
       );
       _validateIdentifiers(draft.draftId, draft.createIdempotencyKey);

@@ -2,6 +2,70 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:k_youtube/features/ingredient_search/domain/shopping_plan.dart';
 
 void main() {
+  test('serving changes always use the original merged recipe quantities', () {
+    final plan = ShoppingPlanBuilder.build(
+      recipeIngredients: [
+        '쌀 200g',
+        '달걀 2개',
+        '물 500mL',
+        '우유 0.5L',
+        '우유 250mL',
+        '당근 ½ 개',
+        '간장 1/2 작은술',
+        '대파 1줄기',
+      ],
+      availableIngredients: [],
+    );
+    List<double?> scaled(double target) => [
+          for (final item in plan.items)
+            item.cookingQuantityFor(recipeServings: 2, targetServings: target),
+        ];
+    expect(scaled(4), [400, 4, 1000, 1500, 1, 1, 2]);
+    expect(scaled(3), [300, 3, 750, 1125, 0.75, 0.75, 1.5]);
+    expect(scaled(4), [400, 4, 1000, 1500, 1, 1, 2]);
+    expect(plan.items.first.quantity, 200);
+    expect(plan.items.first.rawIngredientText, '쌀 200g');
+    expect(plan.items[3].unit, 'ml');
+  });
+
+  test('uncertain amounts do not generate numeric cooking suggestions', () {
+    for (final raw in [
+      '소금 약간',
+      '후추 적당량 (1g)',
+      '설탕 1~2큰술',
+      '당근 1/0 개',
+      '[추정] 버터 30g',
+      '두부 1팩 (300g)',
+      '우유 200ml × 2팩',
+      '우유 200ml x 2',
+      '소금 1,5g',
+      '밀가루 1 / 2컵',
+      '쌀 -20g',
+      '달걀 10개입',
+    ]) {
+      final item = ShoppingPlanBuilder.build(
+        recipeIngredients: [raw],
+        availableIngredients: [],
+      ).items.single;
+      expect(item.cookingQuantityFor(recipeServings: 2, targetServings: 4),
+          isNull, reason: raw);
+      expect(item.rawIngredientText, raw);
+    }
+  });
+
+  test('invalid servings cannot produce a misleading amount', () {
+    final item = ShoppingPlanBuilder.build(
+      recipeIngredients: ['쌀 200g'],
+      availableIngredients: [],
+    ).items.single;
+    for (final invalid in [0.0, -1.0, double.nan, double.infinity]) {
+      expect(item.cookingQuantityFor(recipeServings: invalid, targetServings: 4),
+          isNull);
+      expect(item.cookingQuantityFor(recipeServings: 2, targetServings: invalid),
+          isNull);
+    }
+  });
+
   test('reads bibimbap quantities including unicode and mixed fractions', () {
     final plan = ShoppingPlanBuilder.build(recipeIngredients: [
       '밥 120g',

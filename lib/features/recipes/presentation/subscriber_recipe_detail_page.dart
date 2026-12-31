@@ -289,7 +289,7 @@ class _SubscriberRecipeDetailPageState
                     ref.invalidate(myUnifiedRecipesProvider);
 
                     context.go(
-                      '/creator/',
+                      '/creator/${Uri.encodeComponent(createdRecipeId)}',
                     );
                   }
                 },

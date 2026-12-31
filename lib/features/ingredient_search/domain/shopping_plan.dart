@@ -29,6 +29,26 @@ class ShoppingPlanItem {
 
   bool get isNeeded => availability == ShoppingPlanItemAvailability.needed;
 
+  /// Always scale from the original recipe, never from a previous result or
+  /// the shopper's independently chosen package size.
+  double? cookingQuantityFor({
+    required double recipeServings,
+    required double targetServings,
+  }) {
+    final original = quantity;
+    if (needsReview ||
+        original == null ||
+        unit == null ||
+        !recipeServings.isFinite ||
+        recipeServings <= 0 ||
+        !targetServings.isFinite ||
+        targetServings <= 0) {
+      return null;
+    }
+    final scaled = original * targetServings / recipeServings;
+    return scaled.isFinite && scaled > 0 && scaled <= 1e9 ? scaled : null;
+  }
+
   ShoppingPlanItem copyWith({
     bool? selected,
   }) {
@@ -84,16 +104,20 @@ class ShoppingPlanBuilder {
     r'(\d{1,3}(?:,\d{3})+|\d+\s+\d+/\d+|\d+/\d+|\d+(?:\.\d+)?)\s*'
     r'(킬로그램|키로그램|밀리리터|리터|그램|'
     r'큰술|큰스푼|밥숟가락|작은술|작은스푼|티스푼|컵|종이컵|'
-    r'개|알|대|쪽|장|봉지|봉|팩|포|병|캔|'
-    r'tbsp|tsp|tablespoons?|teaspoons?|cups?|oz|lb|lbs|'
+    r'개|알|대|줄기|쪽|장|봉지|봉|팩|포|병|캔|'
+    r'tbsp|tsp|tablespoons?|teaspoons?|cups?|oz|lbs?|'
     r'cucharadas?|cucharaditas?|tazas?|gramos?|mililitros?|litros?|'
-    r'kg|ml|cc|g|l|T|t)',
+    r'kg|ml|cc|g|l|T|t)(?![a-z가-힣])',
     caseSensitive: false,
   );
 
   static final RegExp _rangeWithUnit = RegExp(
     r'(?:\d+(?:\.\d+)?|[½⅓⅔¼¾⅛⅜⅝⅞])\s*(?:~|-|–|—)\s*'
     r'(?:\d+(?:\.\d+)?|[½⅓⅔¼¾⅛⅜⅝⅞])\s*[^\s]*',
+  );
+
+  static final RegExp _uncertainAmount = RegExp(
+    r'약간|적당량|조금|소량|기호에\s*따라|취향껏|×|\d\s*[xX*]|[xX*]\s*\d+\s*$',
   );
 
   static _IngredientAmount? _parseAmount(String text) {
@@ -114,11 +138,19 @@ class ShoppingPlanBuilder {
     );
     // A range or a multiplied package needs a human choice. Do not silently
     // use the last number as the shopping amount.
-    if (_rangeWithUnit.hasMatch(normalized) || normalized.contains('×')) {
+    if (_rangeWithUnit.hasMatch(normalized) ||
+        _uncertainAmount.hasMatch(normalized)) {
       return null;
     }
-    final match = _amountPattern.firstMatch(normalized);
-    if (match == null) return null;
+    // Multiple measures on one line can describe alternatives or a pack.
+    // Only separate, compatible ingredient rows may be added together.
+    final matches = _amountPattern.allMatches(normalized).take(2).toList();
+    if (matches.length != 1) return null;
+    final match = matches.single;
+    // Do not interpret the trailing "5g" of "1,5g" or "2컵" of "1 / 2컵"
+    // as the full measure if the notation was not understood.
+    final prefix = normalized.substring(0, match.start);
+    if (RegExp(r'(?:[.,]|[/+\-~]\s*)$').hasMatch(prefix)) return null;
 
     final rawQuantity = match.group(1)!;
     final mixedParts = rawQuantity.trim().split(RegExp(r'\s+'));
@@ -162,7 +194,8 @@ class ShoppingPlanBuilder {
                 'cucharaditas' =>
                   'tsp',
                 '컵' || '종이컵' || 'cup' || 'cups' || 'taza' || 'tazas' => 'cup',
-                '대' => 'stalk',
+                '대' || '줄기' => 'stalk',
+                'lbs' => 'lb',
                 '쪽' => 'clove',
                 '장' => 'slice',
                 '봉' || '봉지' || '팩' || '포' => 'pack',

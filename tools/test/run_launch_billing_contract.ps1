@@ -9,6 +9,7 @@ foreach ($version in @(36..56) + 87) {
  if (@($path).Count -ne 1) { throw 'Migration missing or ambiguous' }
  $sql+=(Get-Content -LiteralPath $path.FullName -Raw -Encoding UTF8)+[Environment]::NewLine
 }
+$sql+=(Get-Content (Join-Path $root 'supabase/migrations/20261226110000_lite_kr_subscription_catalog.sql') -Raw -Encoding UTF8)+[Environment]::NewLine
 $sql+=(Get-Content (Join-Path $PSScriptRoot 'launch_billing_contract.sql') -Raw -Encoding UTF8)+[Environment]::NewLine
 $sql+='RESET ROLE; SELECT set_config(''request.jwt.claims'',''{"role":"service_role"}'',true); SELECT set_config(''request.jwt.claim.sub'','''',true);'+[Environment]::NewLine
 # Reuse the real financial RLS contract with the new financial tier. Historical

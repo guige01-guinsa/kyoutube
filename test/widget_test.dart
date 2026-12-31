@@ -15,7 +15,6 @@ import 'package:k_youtube/features/recipes/domain/recipe_search_exclusion.dart';
 import 'package:k_youtube/features/recipes/presentation/creator_recipe_detail_page.dart';
 import 'package:k_youtube/features/recipes/presentation/recipe_detail_page.dart';
 import 'package:k_youtube/features/recipes/presentation/recipe_search_exclusions_page.dart';
-import 'package:k_youtube/features/home/presentation/home_page.dart';
 import 'package:k_youtube/features/search/application/recommended_recipe_search_service.dart';
 import 'package:k_youtube/features/search/presentation/recommended_recipe_search_page.dart';
 import 'package:youtube_recipe_search/youtube_recipe_search.dart';
@@ -262,20 +261,6 @@ class _FakeRecipeRepository implements RecipeRepository {
   Future<void> resolveRecipeSearchExclusion(String id) async {}
 }
 
-class _DelayedRecipeRepository extends _FakeRecipeRepository {
-  _DelayedRecipeRepository(this.completer);
-
-  final Completer<List<Recipe>> completer;
-
-  @override
-  Future<List<Recipe>> listPublicRecipes({
-    String? search,
-    bool useAiSearch = false,
-  }) {
-    return completer.future;
-  }
-}
-
 class _YoutubeCreatorRecipeRepository extends _FakeRecipeRepository {
   int publicSearchCalls = 0;
 
@@ -350,13 +335,11 @@ void main() {
     await _pumpUntilFound(tester, find.byType(TextField));
     await tester.pumpAndSettle();
     expect(find.text('Recipe Scout'), findsOneWidget);
-    expect(find.text('Your table,\nyour way.'), findsOneWidget);
-    expect(find.text('Import recipe'), findsOneWidget);
+    expect(find.text('What should I cook today?'), findsOneWidget);
+    expect(find.text('Find recipes'), findsOneWidget);
     expect(find.text('Chef'), findsNothing);
-    expect(find.text('More'), findsOneWidget);
-    expect(find.byTooltip('Recipe library'), findsOneWidget);
+    expect(find.text('My recipes'), findsOneWidget);
     expect(find.text('Shopping'), findsOneWidget);
-    expect(find.byTooltip('More'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -396,19 +379,10 @@ void main() {
     AppRouter.router.go(AppRoutes.home);
     await _pumpUntilFound(tester, find.byType(TextField));
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(
-        find.byKey(const Key('classic-card-bibimbap')), 250,
-        scrollable: find.byType(Scrollable).first);
-
-    expect(
-      find.text('레시피 스카우트'),
-      findsOneWidget,
-    );
-    expect(find.text('무엇을 만들어 볼까요?'), findsOneWidget);
-    expect(find.byKey(const Key('classic-card-bibimbap')), findsOneWidget);
-    expect(find.text('추천 영상 · 하루한끼'), findsWidgets);
-    expect(find.byTooltip('북마크'), findsNothing);
-    expect(find.byTooltip('더보기'), findsOneWidget);
+    expect(find.text('레시피 스카우트'), findsOneWidget);
+    expect(find.text('오늘 뭐 먹지?'), findsOneWidget);
+    expect(find.byKey(const Key('simple-recipe-submit')), findsOneWidget);
+    expect(find.byType(NavigationDestination), findsNWidgets(3));
   });
 
   testWidgets('home search submits immediately and keeps the result visible',
@@ -472,27 +446,26 @@ void main() {
     expect(find.text('검색 결과가 없습니다'), findsNothing);
   });
 
-  testWidgets('disposing home during a pending search does not access ref',
+  testWidgets('disposing search during a pending query does not access ref',
       (WidgetTester tester) async {
     final completer = Completer<List<Recipe>>();
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: <Override>[
-          recipeRepositoryProvider.overrideWithValue(
-            _DelayedRecipeRepository(completer),
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        recommendedRecipeSearchServiceProvider.overrideWithValue(
+          RecommendedRecipeSearchService(
+            youtubeRepository: _EmptyYoutubeRepository(),
+            publicRecipeSearch: (_) => completer.future,
           ),
-        ],
-        child: const MaterialApp(home: HomePage()),
+        ),
+      ],
+      child: const MaterialApp(
+        home: RecommendedRecipeSearchPage(initialQuery: '감자'),
       ),
-    );
+    ));
     await tester.pump();
-
-    await tester.enterText(find.byType(TextField), '감자');
     await tester.pumpWidget(const MaterialApp(home: SizedBox()));
-    await tester.pump(const Duration(milliseconds: 300));
     completer.complete(<Recipe>[]);
     await tester.pumpAndSettle();
-
     expect(tester.takeException(), isNull);
   });
 
@@ -592,14 +565,13 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('AI 레시피 초안 만들기'), findsOneWidget);
-    expect(find.text('기존 자동 초안 만들기'), findsOneWidget);
     await tester.scrollUntilVisible(
-      find.text('자막 위치 확인'),
+      find.text('레시피 정리하기'),
       200,
       scrollable: find.byType(Scrollable).last,
     );
-    expect(find.text('자막 위치 확인'), findsOneWidget);
-    expect(find.text('자막으로 AI 초안 만들기'), findsOneWidget);
+    expect(find.text('레시피 정리하기'), findsOneWidget);
+    expect(find.text('자막 위치 확인'), findsNothing);
     expect(repository.publicSearchCalls, 0);
   });
 

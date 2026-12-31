@@ -20,40 +20,26 @@ String? safeAuthReturn(String? value) {
       ['/login', '/account/mfa', '/reset-password'].contains(uri.path)) {
     return null;
   }
-  const roots = [
-    'workspace',
-    'search',
-    'chef',
-    'chef-sales',
-    'classics',
-    'guide',
-    'business-workspaces',
-    'business-samples',
-    'membership',
-    'shopping',
-    'shopping-review',
-    'shopping-assistant',
-    'shopping-preparation',
-    'shopping-stores',
-    'kitchen',
-    'account',
-    'my-recipes',
-    'recipes',
-    'creator',
-    'subscriber',
-    'ingredient-search',
-    'ingredient-search-results',
-    'recommended-search',
-    'youtube',
-    'suppliers',
-    'supplier-directory',
-    'supplier-business',
-    'procurement-plan',
-    'supplier-plan',
-    'supplier-requests',
-    'supplier-request-ledger'
-  ];
-  return roots.contains(uri.pathSegments.firstOrNull) ? uri.toString() : null;
+  const destinations = {
+    '/workspace',
+    '/search',
+    '/membership',
+    '/shopping',
+    '/shopping-review',
+    '/kitchen',
+    '/account',
+    '/my-recipes',
+    '/creator',
+    '/ingredient-search',
+    '/ingredient-search/results',
+    '/youtube',
+    '/simple/import',
+  };
+  final parts = uri.pathSegments;
+  final recipe = parts.length == 2 &&
+      const {'recipes', 'my-recipes', 'creator'}.contains(parts.first) &&
+      parts.last.isNotEmpty;
+  return destinations.contains(uri.path) || recipe ? uri.toString() : null;
 }
 
 String loginFor(String location, {bool resume = false, String? account}) =>

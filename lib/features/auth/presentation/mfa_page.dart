@@ -110,8 +110,8 @@ class _MfaPageState extends State<MfaPage> {
             const SizedBox(height: 20),
             LocalizedText(
                 en
-                    ? 'Protect administrator access with an authenticator app.'
-                    : '인증 앱으로 관리자 접근을 보호합니다.',
+                    ? 'Protect your account with an authenticator app.'
+                    : '인증 앱으로 계정을 보호합니다.',
                 style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 12),
             LocalizedText(en
