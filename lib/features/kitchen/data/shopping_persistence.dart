@@ -127,6 +127,8 @@ class ShoppingReviewDraftStore {
             (index) =>
                 previous!.items[index].ingredientText ==
                     initialItems[index].ingredientText &&
+                previous.items[index].needsReview ==
+                    initialItems[index].needsReview &&
                 !_hasLegacyCookingAmount(previous.items[index]),
           )) {
         return previous;
@@ -147,7 +149,9 @@ class ShoppingReviewDraftStore {
         return ShoppingReviewDraftItem(
           localId: fresh.localId,
           ingredientText: fresh.ingredientText,
-          name: old.name,
+          name: fresh.needsReview && !old.needsReview && !old.purchaseConfirmed
+              ? fresh.name
+              : old.name,
           quantityInput: keepPurchase ? old.quantityInput : '',
           quantity: keepPurchase ? old.quantity : null,
           unit: keepPurchase ? old.unit : null,

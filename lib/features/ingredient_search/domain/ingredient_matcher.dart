@@ -72,10 +72,15 @@ class IngredientMatcher {
     caseSensitive: false,
   );
 
-  static bool requiresManualReview(String raw) => RegExp(
-        r'(확인\s*필요|\[\s*추정\s*\]|영상에서\s*확인)',
-        caseSensitive: false,
-      ).hasMatch(raw);
+  // Evidence labels emitted by the video recipe service in each output language.
+  static final RegExp _reviewMarker = RegExp(
+    r'\[\s*(?:확인\s*필요|추정|check video|inferred|revisar video|inferido)\s*\]',
+    caseSensitive: false,
+  );
+  static final RegExp _legacyReviewText = RegExp(r'확인\s*필요|영상에서\s*확인');
+
+  static bool requiresManualReview(String raw) =>
+      _reviewMarker.hasMatch(raw) || _legacyReviewText.hasMatch(raw);
 
   static String normalize(String raw) {
     var value = raw.trim().toLowerCase();
@@ -87,10 +92,7 @@ class IngredientMatcher {
     // Recipe notes remain in the original text. Names used for searching do
     // not include preparation notes or optional package sizes in parentheses.
     value = value.replaceAll(RegExp(r'\([^)]*\)'), ' ');
-    value = value.replaceAll(
-      RegExp(r'\[\s*(확인\s*필요|추정)\s*\]', caseSensitive: false),
-      ' ',
-    );
+    value = value.replaceAll(_reviewMarker, ' ');
     value = value.replaceAll(
       RegExp(r'영상에서\s*확인\s*필요', caseSensitive: false),
       ' ',
