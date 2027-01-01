@@ -118,6 +118,19 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets(
+      'uncertain video measures stay reviewable after reopening shopping',
+      (tester) async {
+    const source = '[Check video] milk 250 ml';
+    await _openReview(tester, [source, '물 1,000 mL']);
+    await _applyServings(tester, '4');
+    await _reopen(tester);
+    expect(find.text(source), findsOneWidget);
+    expect(find.text('4인분 필요량 · 확인 필요'), findsOneWidget);
+    expect(find.text('4인분 필요량 · 2000 ml'), findsOneWidget);
+    expect(find.text('구매 수량·단위 미입력 · 나중에 입력 가능'), findsNWidgets(2));
+  });
+
   testWidgets('cooking amounts update independently of a confirmed purchase',
       (tester) async {
     await _openReview(tester, ['쌀 200g', '달걀 2개', '물 500mL', '소금 약간']);

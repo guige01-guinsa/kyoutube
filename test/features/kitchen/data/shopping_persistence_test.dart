@@ -138,6 +138,45 @@ void main() {
     expect(replacement.draftId, isNot(first.draftId));
   });
 
+  test(
+      'reopening an old draft refreshes source evidence and keeps purchase choices',
+      () async {
+    final store = ShoppingReviewDraftStore(storage: _MemoryStore());
+    const raw = '[Check video] milk 250 ml';
+    const old = ShoppingReviewDraftItem(
+        localId: '0',
+        ingredientText: raw,
+        name: 'check video milk',
+        quantityInput: '',
+        quantity: null,
+        unit: null);
+    final fresh = old.copyWith(name: 'milk', needsReview: true);
+    for (final confirmed in [false, true]) {
+      final source = 'creator:milk-$confirmed';
+      Future<ShoppingReviewDraft> open(ShoppingReviewDraftItem item) =>
+          store.getOrCreateDraft(
+              userId: 'chef', sourceRecipeId: source, initialItems: [item]);
+      await open(confirmed
+          ? old.copyWith(
+              name: 'oat milk',
+              selected: false,
+              purchaseConfirmed: true,
+              quantity: 1,
+              quantityInput: '1',
+              unit: 'bottle')
+          : old);
+      final refreshed = await open(fresh);
+      final item = refreshed.items.single;
+      expect(item.needsReview, isTrue);
+      expect(item.ingredientText, raw);
+      expect(item.name, confirmed ? 'oat milk' : 'milk');
+      expect(item.selected, !confirmed);
+      expect(item.quantity, confirmed ? 1 : null);
+      expect(item.unit, confirmed ? 'bottle' : null);
+      expect((await open(fresh)).draftId, refreshed.draftId);
+    }
+  });
+
   test('refresh preserves servings and only reuses unchanged purchase rows',
       () async {
     final memory = _MemoryStore();

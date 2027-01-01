@@ -2,6 +2,29 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:k_youtube/features/ingredient_search/domain/shopping_plan.dart';
 
 void main() {
+  test('video evidence survives the trip from recipe lines to shopping', () {
+    for (final (marker, name) in [
+      ('[Check video]', 'milk'),
+      ('[Revisar video]', 'leche'),
+      ('[Inferred]', 'milk'),
+      ('[Inferido]', 'leche'),
+      ('[추정]', '우유'),
+      ('[확인 필요]', '우유'),
+    ]) {
+      final raw = '$marker $name 250 ml';
+      final item = ShoppingPlanBuilder.build(
+        recipeIngredients: [raw],
+        availableIngredients: [name],
+      ).items.single;
+      expect(item.rawIngredientText, raw);
+      expect(item.normalizedName, name);
+      expect(item.needsReview, isTrue);
+      expect(item.selected, isTrue);
+      expect(item.cookingQuantityFor(recipeServings: 2, targetServings: 4),
+          isNull);
+    }
+  });
+
   test('serving changes always use the original merged recipe quantities', () {
     final plan = ShoppingPlanBuilder.build(
       recipeIngredients: [
